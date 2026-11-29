@@ -84,10 +84,14 @@ Services: `pdfService` (PDF.js setup, open-book LRU of 2 documents, metadata + c
 | Phase | What | Where |
 | --- | --- | --- |
 | 1–2 | Library, upload, page-flip reader, pinch-to-zoom, installable app | `main` (done) |
-| **3** | **Reflow text mode: words re-typeset to fit the screen, with OCR for scanned PDFs** | not started |
+| **3** | **Reflow text mode: words re-typeset to fit the screen, with OCR for scanned PDFs** | `main` (first version done; see below) |
 | 4 | Cloud backend: Supabase auth + data, S3 + CloudFront | `phase-3-cloud` branch (written, untested; it was planned as Phase 3 before reflow took that slot) |
 
 ### Phase 3: reflow text mode
+
+**Status:** first version built. The PDF reader has a **Text view** button that opens the book's text in the same reader as Word files (`components/PdfTextView`). Text is pulled from the PDF's text layer and rebuilt into paragraphs (`services/pdfText/reflow.ts`, with tests). Scanned pages can be read with on-device OCR, using Tesseract.js self-hosted under `/tesseract` (`services/pdfText/ocr.ts`). Results are cached per book in IndexedDB (`folio-text`), and OCR saves after every page so it can be stopped and resumed. Still to do: smarter column detection, footnotes, images in Text view, and more OCR languages.
+
+The original plan follows.
 
 **Goal:** a "Text" view alongside the page view. The book's words are re-typeset as live text sized for the phone, with adjustable font size, and still turned as pages with the page-flip animation. This is how a PDF can actually fill a phone screen: re-flowing the words, not scaling the page.
 

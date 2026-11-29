@@ -4,7 +4,11 @@ import { useElementSize } from '../../hooks/useElementSize';
 import { useFullscreen } from '../../hooks/useFullscreen';
 import { useControlsVisibility, useFlipKeys, useTapZones } from '../../hooks/useReaderChrome';
 import { TEXT_SIZE_MAX, TEXT_SIZE_MIN, useTextSize } from '../../hooks/useTextSize';
-import type { DocxDocument } from '../../services/docxService';
+/** What the text reader needs from a Word file or a PDF's extracted text. */
+export interface TextDocument {
+  html: string;
+  blockCount: number;
+}
 import type { Book } from '../../types/book';
 import { computeBookLayout, renderWindow, visiblePageIndexes, type BookMode } from '../../utils/bookLayout';
 import { PageFlipBook, type PageFlipHandle } from '../PageFlip/PageFlipBook';
@@ -14,11 +18,13 @@ import styles from './TextReader.module.scss';
 
 interface TextReaderProps {
   book: Book;
-  doc: DocxDocument;
+  doc: TextDocument;
   /** 0-based block to open at. */
   initialBlock: number;
   /** Reports the 0-based first block on screen. */
   onBlockChange: (block: number) => void;
+  /** Extra top-bar buttons, e.g. "Page view" when reading a PDF as text. */
+  extraActions?: ReaderAction[];
 }
 
 /** Text pages are shaped like a paperback; in practice they fill the screen. */
@@ -77,7 +83,7 @@ function sideFor(index: number, mode: BookMode) {
 }
 
 /** Reader for Word documents: the text is re-typeset into screen-sized pages. */
-export function TextReader({ book, doc, initialBlock, onBlockChange }: TextReaderProps) {
+export function TextReader({ book, doc, initialBlock, onBlockChange, extraActions = [] }: TextReaderProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const flipRef = useRef<PageFlipHandle>(null);
@@ -139,6 +145,7 @@ export function TextReader({ book, doc, initialBlock, onBlockChange }: TextReade
       onClick: textSize.larger,
       disabled: textSize.size >= TEXT_SIZE_MAX,
     },
+    ...extraActions,
   ];
 
   const pageCount = pagination?.pageCount ?? 1;
