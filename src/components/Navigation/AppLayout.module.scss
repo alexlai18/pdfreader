@@ -1,0 +1,15 @@
+@use '../../styles/mixins' as *;
+
+.layout {
+  min-height: 100dvh;
+}
+
+.main {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: 8px 20px calc(48px + var(--safe-bottom));
+
+  @include up($bp-md) {
+    padding: 16px 40px 64px;
+  }
+}

@@ -1,0 +1,68 @@
+# Folio — architecture notes
+
+Review of the brief and the decisions behind Phase 1–2.
+
+## 1. Architecture review
+
+The proposed stack holds up for a small private group. Changes and clarifications:
+
+| Area | Decision | Why |
+| --- | --- | --- |
+| Page flipping | `page-flip` (StPageFlip core) with our own React wrapper, **not** `react-pageflip` | See §2. |
+| Backend API | Vercel serverless functions in `/api` (Phase 3) | No extra server to run; same deploy as the frontend. Only two endpoints need secrets: issue upload URL, issue download URL. Everything else is Supabase + RLS straight from the client. |
+| Book metadata | Supabase Postgres + RLS, queried from the client with the anon key | RLS (`user_id = auth.uid()`) makes a bespoke CRUD API unnecessary. |
+| Covers | Rendered client-side at upload (first page → JPEG, 480 px wide) and uploaded to S3 next to the PDF | No server-side PDF tooling needed. |
+| PDF delivery | Short-lived pre-signed GET URL, opened by PDF.js with **range requests** | A 200 MB PDF opens after fetching only the pages being viewed. S3 CORS must expose `Accept-Ranges`, `Content-Range`, `Content-Length`. |
+| Backend seam | `LibraryApi` interface (`src/services/api/types.ts`) | Phase 1–2 use an IndexedDB implementation so upload → library → reader works end-to-end today; Phase 3 adds a Supabase/S3 implementation and flips one line in `services/api/index.ts`. |
+
+## 2. Limitations of PDF.js inside a page-flip component
+
+1. **DOM ownership.** StPageFlip *moves* the page elements it's given into its own container and removes its root on `destroy()`. With `react-pageflip`, React owns those nodes, so any change to the children (adding pages, re-keying, unmounting) throws or desyncs. Its TypeScript props are also all-required and it doesn't react to size changes.
+2. **No resize/orientation API.** The book can't change page size or switch between one- and two-page mode in place; it has to be rebuilt.
+3. **Uniform page size.** All pages share one size; PDFs often mix sizes (cover vs. body, inserts).
+4. **Height-agnostic `autoSize`.** In stretch mode the book's height is derived from its width (padding-bottom trick), so on a short, wide window it overflows unless the container width is constrained to fit the height.
+5. **Rendering cost.** Rendering every page as a canvas up front is impossible for large PDFs (memory, especially iOS Safari's canvas limits).
+6. **Gesture conflicts.** StPageFlip handles drag/swipe/corner clicks; tap zones and "tap centre to toggle controls" need to coexist without double-flipping.
+
+## 3. Recommended integration (implemented)
+
+- `PageFlipBook` creates bare `<div>` page elements **imperatively** (one per PDF page, cheap) and passes them to `PageFlip.loadFromHTML`. Page content is rendered into each element with **React portals**, so it doesn't matter where page-flip moves them.
+- `computeBookLayout` decides single vs. spread and the exact page size that fits *both* width and height, preserving the PDF aspect ratio (taken from page 2, as covers are often a different shape). The container is sized to exactly 1 or 2 pages and page-flip's `minWidth` is set so its own orientation logic agrees. Any layout change (debounced resize) rebuilds the book at the current page; cached page images make that instant.
+- Odd-sized pages are letterboxed with `object-fit: contain` on paper-coloured background.
+- `PageRenderer` rasterises pages **on demand** to JPEG object URLs: one at a time, nearest to the current page first, dropping requests that drift > 8 pages away, with a 24-entry LRU (evicted URLs are revoked). Only pages inside a small window (2 behind / 4 ahead for spreads, 1 / 2 for single) mount an `<img>`; the rest show a paper placeholder.
+- Images, not live canvases, sit inside the flipping pages: cheap to transform during the animation, and they survive remounts.
+- Tap handling: page-flip's click-to-flip is disabled except on corners; the reader detects taps with pointer events (left 30% = back, right 30% = forward, middle = toggle controls) and defers a tick to skip taps that page-flip already turned into a corner flip. Drags and swipes stay with page-flip. Arrow / PageUp / PageDown / Space flip on desktop.
+- With `showCover`, a closed book (cover alone on the right) is shifted half a page so it sits centred, and slides back when opened.
+
+## 4. Component architecture
+
+```
+App (QueryClient, Auth, Router; reader + upload lazy-loaded)
+├─ LoginPage
+├─ AppLayout → Navigation
+│  ├─ LibraryPage → BookGrid (shelf | grid) → BookCard → BookCover
+│  └─ UploadPage → UploadDropzone, BookCover
+└─ ReaderPage (loads Book + opened PDF)
+   └─ BookReader (layout, tap zones, keyboard, controls visibility)
+      ├─ PageFlipBook (imperative page-flip + portals)
+      │  └─ PdfPage × N (memoised; image from PageRenderer when in window)
+      └─ ReaderControls (back, title, fullscreen, slider, go-to-page)
+```
+
+Services: `pdfService` (PDF.js setup, open-book LRU of 2 documents, metadata + cover extraction), `pageRenderer` (render queue + image cache), `api/*` (backend seam), `libraryService` (sort/filter/recent), `uploadService` (validation incl. `%PDF-` magic bytes). Hooks: `useLibrary`, `useOpenedPdf`, `useReadingProgress` (1 s debounce, flush on hide/unmount), `useElementSize`, `useFullscreen`.
+
+## 5. Performance risks (mobile especially)
+
+- **iOS canvas memory** (~384 MB total, hard crash when exceeded): one canvas at a time, zeroed after encoding; DPR capped at 2; render width capped at 2000 px.
+- **Decoded image memory**: only ~6–8 `<img>` elements live at once; 24 cached JPEG blobs ≈ 5–10 MB.
+- **Main-thread jank during flips**: rendering is serialised and JPEG encoding is async; pages ahead are pre-rendered so a flip reveals an already-decoded image. `PdfPage` is memoised so a flip re-renders only pages entering/leaving the window.
+- **Large PDFs**: page elements are plain divs (thousands are fine); in Phase 3 range requests avoid full downloads. Locally, IndexedDB currently loads the whole file into memory.
+- **Repeated downloads**: the last 2 opened documents stay parsed in memory. Phase 3: cache by S3 key in Cache Storage, since pre-signed URLs change every time and defeat the HTTP cache.
+- **Known gaps**: no pinch-zoom inside the book (page-flip owns touches); iPhone Safari has no Fullscreen API (the button hides itself; a home-screen PWA is already chrome-less); page-flip's hard-cover flip uses CSS 3D and can look flat in older WebKit.
+
+## 6. Phase 3 plan (not yet implemented)
+
+1. Supabase: `books` and `reading_progress` tables as in the brief, `unique (user_id, book_id)` on progress, RLS `using (user_id = auth.uid())` for all operations.
+2. Auth: Supabase magic-link email; `AuthProvider` subscribes to `onAuthStateChange`.
+3. `/api/upload-url` (POST, verifies Supabase JWT, checks size/type, returns pre-signed PUT for `users/{uid}/{bookId}.pdf` and cover), `/api/download-url` (GET, verifies ownership, 15-minute pre-signed GET).
+4. `supabaseApi` implementing `LibraryApi`; uploads via `XMLHttpRequest` for real progress events.

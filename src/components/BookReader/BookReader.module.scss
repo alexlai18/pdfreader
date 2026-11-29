@@ -1,0 +1,28 @@
+.reader {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  // A soft pool of light under the book, like a desk lamp.
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(255, 253, 248, 0.55), transparent 65%),
+    var(--color-reader-bg);
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.book {
+  position: relative;
+  flex-shrink: 0;
+  transition: transform 0.45s var(--ease-out);
+  will-change: transform;
+}

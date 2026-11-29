@@ -1,0 +1,16 @@
+.status {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: var(--color-reader-bg);
+  color: var(--color-text-secondary);
+}
+
+.back {
+  color: var(--color-accent);
+  font-weight: 500;
+}

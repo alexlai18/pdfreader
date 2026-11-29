@@ -1,0 +1,46 @@
+@use '../../styles/mixins' as *;
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: 32px 20px;
+
+  @include up($bp-md) {
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+    gap: 44px 32px;
+  }
+}
+
+.shelf {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 9.5rem;
+  gap: 20px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  // Bleed to the screen edge on mobile so the row reads as scrollable.
+  margin: 0 -20px;
+  padding: 8px 20px 4px;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  > li {
+    scroll-snap-align: start;
+  }
+
+  @include up($bp-md) {
+    grid-auto-columns: 11.5rem;
+    gap: 32px;
+    margin: 0 -40px;
+    padding: 8px 40px 4px;
+  }
+}

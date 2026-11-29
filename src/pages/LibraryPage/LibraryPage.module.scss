@@ -1,0 +1,147 @@
+@use '../../styles/mixins' as *;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+  padding-top: 8px;
+
+  @include up($bp-md) {
+    gap: 64px;
+    padding-top: 24px;
+  }
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.sectionTitle {
+  font-size: 1.25rem;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.heading {
+  font-family: var(--font-serif);
+  font-size: 1.75rem;
+
+  @include up($bp-md) {
+    font-size: 2rem;
+  }
+}
+
+.count {
+  margin-left: 4px;
+  color: var(--color-text-secondary);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.controls {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+
+  @include up($bp-sm) {
+    width: auto;
+  }
+}
+
+.search {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(37, 37, 37, 0.05);
+  color: var(--color-text-secondary);
+  transition: background-color 0.2s;
+
+  &:focus-within {
+    background: var(--color-surface);
+    box-shadow: inset 0 0 0 1px var(--color-border);
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: none;
+    color: var(--color-text);
+    font-size: 0.875rem;
+  }
+
+  @include up($bp-sm) {
+    width: 16rem;
+    flex: none;
+  }
+}
+
+.sort {
+  height: 38px;
+  padding: 0 32px 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(37, 37, 37, 0.05)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23888' stroke-width='1.5'/%3E%3C/svg%3E")
+    no-repeat right 12px center;
+  font-size: 0.875rem;
+  appearance: none;
+}
+
+.noResults {
+  color: var(--color-text-secondary);
+}
+
+.center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 120px 0;
+  color: var(--color-text-secondary);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 24rem;
+  margin: 0 auto;
+  padding: 120px 0;
+  text-align: center;
+
+  h1 {
+    font-family: var(--font-serif);
+    font-size: 1.5rem;
+  }
+
+  p {
+    margin: 8px 0 28px;
+    color: var(--color-text-secondary);
+  }
+}
+
+.emptyIcon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 24px;
+  border-radius: 50%;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
