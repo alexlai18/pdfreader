@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Link } from 'react-router';
-import { ChevronLeft, Expand, Maximize2, Minimize2, Shrink, ZoomIn } from 'lucide-react';
-import type { PageFit } from '../../utils/bookLayout';
+import { ChevronLeft, Crop, Expand, Maximize2, Minimize2, Shrink, ZoomIn } from 'lucide-react';
+import type { ReaderPreferences } from '../../hooks/useReaderPreferences';
 import { pageLabel, type BookMode } from '../../utils/bookLayout';
 import styles from './ReaderControls.module.scss';
 
@@ -14,7 +14,7 @@ interface ReaderControlsProps {
   mode: BookMode;
   onSeek: (index: number) => void;
   onZoom: () => void;
-  pageFit: { fit: PageFit; toggle: () => void };
+  prefs: ReaderPreferences;
   onHoldChange: (holding: boolean) => void;
   fullscreen: { supported: boolean; isFullscreen: boolean; toggle: () => void };
 }
@@ -28,7 +28,7 @@ export function ReaderControls({
   mode,
   onSeek,
   onZoom,
-  pageFit,
+  prefs,
   onHoldChange,
   fullscreen,
 }: ReaderControlsProps) {
@@ -70,12 +70,23 @@ export function ReaderControls({
           <button
             type="button"
             className={styles.iconButton}
-            onClick={pageFit.toggle}
-            aria-label={pageFit.fit === 'fill' ? 'Fit page' : 'Fill screen'}
-            title={pageFit.fit === 'fill' ? 'Fit page' : 'Fill screen'}
+            onClick={prefs.toggleTrim}
+            aria-label="Trim margins"
+            aria-pressed={prefs.trim}
+            title={prefs.trim ? 'Show full pages' : 'Trim margins'}
             tabIndex={visible ? 0 : -1}
           >
-            {pageFit.fit === 'fill' ? <Shrink size={18} aria-hidden /> : <Expand size={18} aria-hidden />}
+            <Crop size={18} aria-hidden />
+          </button>
+          <button
+            type="button"
+            className={styles.iconButton}
+            onClick={prefs.toggleFit}
+            aria-label={prefs.fit === 'fill' ? 'Fit page' : 'Fill screen'}
+            title={prefs.fit === 'fill' ? 'Fit page' : 'Fill screen'}
+            tabIndex={visible ? 0 : -1}
+          >
+            {prefs.fit === 'fill' ? <Shrink size={18} aria-hidden /> : <Expand size={18} aria-hidden />}
           </button>
           <button
             type="button"

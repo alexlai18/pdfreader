@@ -3,8 +3,9 @@ import type { FlipState } from 'page-flip';
 import type { ReactZoomPanPinchRef } from 'react-zoom-pan-pinch';
 import { useElementSize } from '../../hooks/useElementSize';
 import { useFullscreen } from '../../hooks/useFullscreen';
-import { usePageFit } from '../../hooks/usePageFit';
+import { useReaderPreferences } from '../../hooks/useReaderPreferences';
 import { PageRenderer } from '../../services/pageRenderer';
+import type { BookTrim } from '../../services/pageTrim';
 import type { Book } from '../../types/book';
 import {
   computeBookLayout,
@@ -34,8 +35,10 @@ const TAP_SLOP_PX = 10;
 const TAP_MAX_MS = 400;
 /** Fraction of the screen at each side that turns the page on tap. */
 const TAP_SIDE_ZONE = 0.3;
-// Retina is plenty for page images; DPR 3 phones would triple memory for little gain.
-const MAX_DPR = 2;
+// Phones get their full 3× density (a phone page is only ~1200 px wide); big
+// screens stop at 2×, where 3× would mean huge images for little visible gain.
+const MAX_DPR_SINGLE = 3;
+const MAX_DPR_SPREAD = 2;
 const MAX_RENDER_WIDTH = 2000;
 // ~8 MP per page: sharp at 2–3× zoom and well inside iOS's per-canvas limit.
 const MAX_ZOOM_RENDER_WIDTH = 2400;
@@ -81,14 +84,31 @@ export function BookReader({ book, pageCount, aspectRatio, renderer, initialPage
   const [controlsVisible, setControlsVisible] = useState(true);
   const [zoomPages, setZoomPages] = useState<ZoomPage[] | null>(null);
 
-  const pageFit = usePageFit();
+  const prefs = useReaderPreferences();
+  const [bookTrim, setBookTrim] = useState<{ renderer: PageRenderer; trim: BookTrim | null } | null>(null);
+  // Only use a result computed for this book (the renderer is per document).
+  const trim = prefs.trim && bookTrim?.renderer === renderer ? bookTrim.trim : null;
+  const pageAspect = trim ? trim.aspectRatio : aspectRatio;
+
+  useEffect(() => {
+    if (!prefs.trim) return;
+    let cancelled = false;
+    void renderer.getBookTrim().then((result) => {
+      if (!cancelled) setBookTrim({ renderer, trim: result });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [prefs.trim, renderer]);
+
   const size = useElementSize(stageRef);
-  const layout = size ? computeBookLayout(size.width, size.height, aspectRatio, pageFit.fit) : null;
+  const layout = size ? computeBookLayout(size.width, size.height, pageAspect, prefs.fit) : null;
   const fullscreen = useFullscreen(rootRef);
 
-  const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+  const maxDpr = layout?.mode === 'spread' ? MAX_DPR_SPREAD : MAX_DPR_SINGLE;
+  const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
   // Render at the size the PDF is actually drawn, not the (possibly larger) paper.
-  const drawnWidth = layout ? contentWidth(layout, aspectRatio) : 0;
+  const drawnWidth = layout ? contentWidth(layout, pageAspect) : 0;
   const renderWidth = layout ? Math.min(MAX_RENDER_WIDTH, PageRenderer.quantizeWidth(drawnWidth * dpr)) : 0;
   const sharpWidth = layout
     ? Math.min(MAX_ZOOM_RENDER_WIDTH, PageRenderer.quantizeWidth(drawnWidth * dpr * ZOOM_RENDER_FACTOR))
@@ -373,6 +393,7 @@ export function BookReader({ book, pageCount, aspectRatio, renderer, initialPage
         pageNumber={index + 1}
         renderWidth={renderWidth}
         active={index >= first && index <= last}
+        trimmed={trim !== null}
         side={sideFor(index, layout.mode)}
       />
     );
@@ -385,7 +406,7 @@ export function BookReader({ book, pageCount, aspectRatio, renderer, initialPage
     <div ref={rootRef} className={styles.reader}>
       <div
         ref={stageRef}
-        className={`${styles.stage} ${pageFit.fit === 'fill' ? styles.fill : ''}`}
+        className={`${styles.stage} ${prefs.fit === 'fill' ? styles.fill : ''}`}
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
@@ -421,6 +442,7 @@ export function BookReader({ book, pageCount, aspectRatio, renderer, initialPage
           renderer={renderer}
           renderWidth={renderWidth}
           sharpWidth={sharpWidth}
+          trimmed={trim !== null}
           zoomRef={zoomRef}
           onReady={onZoomReady}
           onClose={closeZoom}
@@ -436,7 +458,7 @@ export function BookReader({ book, pageCount, aspectRatio, renderer, initialPage
         mode={layout?.mode ?? 'single'}
         onSeek={onSeek}
         onZoom={zoomToCentre}
-        pageFit={pageFit}
+        prefs={prefs}
         onHoldChange={onHoldChange}
         fullscreen={fullscreen}
       />

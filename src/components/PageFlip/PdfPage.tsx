@@ -16,6 +16,8 @@ interface PdfPageProps {
   upgradeWidth?: number;
   /** Outside the render window we drop the image to bound decoded-image memory. */
   active: boolean;
+  /** Crop the page's margins to the book-wide trim. */
+  trimmed: boolean;
   side: PageSide;
 }
 
@@ -31,24 +33,27 @@ export const PdfPage = memo(function PdfPage({
   renderWidth,
   upgradeWidth,
   active,
+  trimmed,
   side,
 }: PdfPageProps) {
   // The renderer's cache is the source of truth; this only triggers a re-read.
   const [, rerender] = useReducer((n: number) => n + 1, 0);
-  const base = active ? renderer.peek(pageNumber, renderWidth) : undefined;
-  const sharp = active && upgradeWidth ? renderer.peek(pageNumber, upgradeWidth) : undefined;
+  const base = active ? renderer.peek(pageNumber, renderWidth, trimmed) : undefined;
+  const sharp = active && upgradeWidth ? renderer.peek(pageNumber, upgradeWidth, trimmed) : undefined;
   const src = sharp ?? base;
 
   useEffect(() => {
     if (!active) return;
     let cancelled = false;
     const done = () => !cancelled && rerender();
-    if (!base && !sharp) renderer.request(pageNumber, renderWidth).then(done, logFailure(pageNumber));
-    if (upgradeWidth && !sharp) renderer.request(pageNumber, upgradeWidth).then(done, logFailure(pageNumber));
+    if (!base && !sharp) renderer.request(pageNumber, renderWidth, trimmed).then(done, logFailure(pageNumber));
+    if (upgradeWidth && !sharp) {
+      renderer.request(pageNumber, upgradeWidth, trimmed).then(done, logFailure(pageNumber));
+    }
     return () => {
       cancelled = true;
     };
-  }, [active, base, sharp, renderer, pageNumber, renderWidth, upgradeWidth]);
+  }, [active, base, sharp, renderer, pageNumber, renderWidth, upgradeWidth, trimmed]);
 
   return (
     <div className={`${styles.page} ${styles[side]}`} data-page-number={pageNumber}>

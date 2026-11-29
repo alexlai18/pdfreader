@@ -34,6 +34,17 @@ The proposed stack holds up for a small private group. Changes and clarification
 - Tap handling: page-flip's click-to-flip is disabled except on corners; the reader detects taps with pointer events (left 30% = back, right 30% = forward, middle = toggle controls) and defers a tick to skip taps that page-flip already turned into a corner flip. Drags and swipes stay with page-flip. Arrow / PageUp / PageDown / Space flip on desktop.
 - With `showCover`, a closed book (cover alone on the right) is shifted half a page so it sits centred, and slides back when opened.
 
+### Sharpness and margin trimming
+
+- **Sharpness:** single-page (phone) mode renders at up to 3× pixel density, and spreads stop at 2×. Pages are encoded as JPEG at 95% quality.
+- **Fill vs Fit:** Fill makes the paper take the whole screen with the PDF scaled inside it; Fit keeps the PDF's own shape.
+- **Trimming margins (`services/pageTrim.ts`):**
+  - Sample up to 12 pages, rendering each at 400 px and finding its text block from dark-pixel row and column counts. Speckles are ignored, as are solid lines right at the page edge (scan borders).
+  - The book's crop size (in PDF points) is the 85th percentile of the text block sizes plus 3% padding.
+  - Each page is cropped to that size, centred on its own text, so every page renders at the same scale even when page sizes or text positions differ.
+  - A page with unusually large content gets a slightly bigger crop rather than losing content. The cover is never trimmed.
+  - If trimming would save less than 6% of the page area, the book is shown untrimmed.
+
 ## 4. Component architecture
 
 ```

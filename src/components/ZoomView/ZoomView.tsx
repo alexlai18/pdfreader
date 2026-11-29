@@ -21,6 +21,7 @@ interface ZoomViewProps {
   renderer: PageRenderer;
   renderWidth: number;
   sharpWidth: number;
+  trimmed: boolean;
   zoomRef: RefObject<ReactZoomPanPinchRef | null>;
   onReady: (ref: ReactZoomPanPinchRef) => void;
   onClose: () => void;
@@ -31,7 +32,16 @@ interface ZoomViewProps {
  * book, so zooming happens here instead, on a copy laid out exactly where the
  * pages were — opening and closing at scale 1 are visually seamless.
  */
-export function ZoomView({ pages, renderer, renderWidth, sharpWidth, zoomRef, onReady, onClose }: ZoomViewProps) {
+export function ZoomView({
+  pages,
+  renderer,
+  renderWidth,
+  sharpWidth,
+  trimmed,
+  zoomRef,
+  onReady,
+  onClose,
+}: ZoomViewProps) {
   // Opening starts at scale 1, so only a return to 1 after zooming means "close".
   const hasZoomed = useRef(false);
 
@@ -67,6 +77,7 @@ export function ZoomView({ pages, renderer, renderWidth, sharpWidth, zoomRef, on
                 renderWidth={renderWidth}
                 upgradeWidth={sharpWidth}
                 active
+                trimmed={trimmed}
                 side={page.side}
               />
             </div>
