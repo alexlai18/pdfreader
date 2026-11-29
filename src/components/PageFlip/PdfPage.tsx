@@ -9,34 +9,58 @@ interface PdfPageProps {
   pageNumber: number;
   /** Device-pixel width to render at (already quantized). */
   renderWidth: number;
+  /**
+   * Optional sharper width (zoom view). The `renderWidth` image shows straight
+   * away and is swapped for this one once rendered.
+   */
+  upgradeWidth?: number;
   /** Outside the render window we drop the image to bound decoded-image memory. */
   active: boolean;
   side: PageSide;
 }
 
-export const PdfPage = memo(function PdfPage({ renderer, pageNumber, renderWidth, active, side }: PdfPageProps) {
+function logFailure(pageNumber: number) {
+  return (error: unknown) => {
+    if (!(error instanceof RenderSkippedError)) console.warn(`Page ${pageNumber} failed to render`, error);
+  };
+}
+
+export const PdfPage = memo(function PdfPage({
+  renderer,
+  pageNumber,
+  renderWidth,
+  upgradeWidth,
+  active,
+  side,
+}: PdfPageProps) {
   // The renderer's cache is the source of truth; this only triggers a re-read.
   const [, rerender] = useReducer((n: number) => n + 1, 0);
-  const src = active ? renderer.peek(pageNumber, renderWidth) : undefined;
+  const base = active ? renderer.peek(pageNumber, renderWidth) : undefined;
+  const sharp = active && upgradeWidth ? renderer.peek(pageNumber, upgradeWidth) : undefined;
+  const src = sharp ?? base;
 
   useEffect(() => {
-    if (!active || src) return;
+    if (!active) return;
     let cancelled = false;
-    renderer.request(pageNumber, renderWidth).then(
-      () => !cancelled && rerender(),
-      (error: unknown) => {
-        if (!(error instanceof RenderSkippedError)) console.warn(`Page ${pageNumber} failed to render`, error);
-      },
-    );
+    const done = () => !cancelled && rerender();
+    if (!base && !sharp) renderer.request(pageNumber, renderWidth).then(done, logFailure(pageNumber));
+    if (upgradeWidth && !sharp) renderer.request(pageNumber, upgradeWidth).then(done, logFailure(pageNumber));
     return () => {
       cancelled = true;
     };
-  }, [active, src, renderer, pageNumber, renderWidth]);
+  }, [active, base, sharp, renderer, pageNumber, renderWidth, upgradeWidth]);
 
   return (
-    <div className={`${styles.page} ${styles[side]}`}>
+    <div className={`${styles.page} ${styles[side]}`} data-page-number={pageNumber}>
       {src ? (
-        <img className={styles.image} src={src} alt={`Page ${pageNumber}`} draggable={false} decoding="async" />
+        <img
+          key={src === sharp ? 'sharp' : 'base'}
+          className={`${styles.image} ${src === sharp && base ? styles.noFade : ''}`}
+          src={src}
+          alt={`Page ${pageNumber}`}
+          draggable={false}
+          decoding="async"
+        />
       ) : (
         <div className={styles.placeholder} aria-hidden>
           <span />

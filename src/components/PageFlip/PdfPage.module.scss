@@ -13,6 +13,11 @@
   animation: fade-in 0.25s ease-out;
 }
 
+// Swapping in a sharper image of the same page must not flash.
+.noFade {
+  animation: none;
+}
+
 .placeholder {
   display: flex;
   flex-direction: column;

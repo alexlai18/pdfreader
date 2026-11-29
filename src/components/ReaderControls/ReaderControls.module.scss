@@ -41,6 +41,9 @@
 
 .top {
   top: 0;
+  // Equal outer columns keep the title centred whatever buttons sit either side.
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 3fr) 1fr;
   height: calc(56px + var(--safe-top));
   padding-top: var(--safe-top);
   transform: translateY(-8px);
@@ -87,9 +90,11 @@
   }
 }
 
-.iconSpacer {
-  width: 40px;
+.topActions {
+  display: flex;
+  justify-self: end;
   flex-shrink: 0;
+  gap: 4px;
 }
 
 .titleBlock {

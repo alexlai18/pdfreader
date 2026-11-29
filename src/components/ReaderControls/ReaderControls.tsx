@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Link } from 'react-router';
-import { ChevronLeft, Maximize2, Minimize2 } from 'lucide-react';
+import { ChevronLeft, Maximize2, Minimize2, ZoomIn } from 'lucide-react';
 import { pageLabel, type BookMode } from '../../utils/bookLayout';
 import styles from './ReaderControls.module.scss';
 
@@ -12,6 +12,7 @@ interface ReaderControlsProps {
   pageCount: number;
   mode: BookMode;
   onSeek: (index: number) => void;
+  onZoom: () => void;
   onHoldChange: (holding: boolean) => void;
   fullscreen: { supported: boolean; isFullscreen: boolean; toggle: () => void };
 }
@@ -24,6 +25,7 @@ export function ReaderControls({
   pageCount,
   mode,
   onSeek,
+  onZoom,
   onHoldChange,
   fullscreen,
 }: ReaderControlsProps) {
@@ -61,19 +63,28 @@ export function ReaderControls({
           <span className={styles.title}>{title}</span>
           {author && <span className={styles.author}>{author}</span>}
         </div>
-        {fullscreen.supported ? (
+        <div className={styles.topActions}>
           <button
             type="button"
             className={styles.iconButton}
-            onClick={fullscreen.toggle}
-            aria-label={fullscreen.isFullscreen ? 'Exit full screen' : 'Full screen'}
+            onClick={onZoom}
+            aria-label="Zoom in"
             tabIndex={visible ? 0 : -1}
           >
-            {fullscreen.isFullscreen ? <Minimize2 size={18} aria-hidden /> : <Maximize2 size={18} aria-hidden />}
+            <ZoomIn size={19} aria-hidden />
           </button>
-        ) : (
-          <span className={styles.iconSpacer} />
-        )}
+          {fullscreen.supported && (
+            <button
+              type="button"
+              className={styles.iconButton}
+              onClick={fullscreen.toggle}
+              aria-label={fullscreen.isFullscreen ? 'Exit full screen' : 'Full screen'}
+              tabIndex={visible ? 0 : -1}
+            >
+              {fullscreen.isFullscreen ? <Minimize2 size={18} aria-hidden /> : <Maximize2 size={18} aria-hidden />}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className={styles.bottom} {...hold}>
