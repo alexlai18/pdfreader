@@ -48,6 +48,7 @@ The installed app opens full screen and works offline once it has loaded once. B
 - **Jump:** drag the slider, or tap the page number to type one.
 - **Word documents (.docx):** the text is re-typeset into pages that fit your screen. Use the A− / A+ buttons to change the text size; you stay on the same paragraph.
 - **Text view (PDFs):** the **T** button re-typesets a PDF's words to fit your screen, like a Word document. Scanned pages can be read with OCR on the device (a few seconds a page, no internet or accounts needed). The book button goes back to the page view; your place is kept both ways.
+- **Highlight:** press and hold a word, drag to select more (or drag the blue handles), then pick a colour or Copy. Tap a highlight to change its colour or remove it. Works on PDF pages (in their original look), Word documents and Text view. Scanned PDF pages can be highlighted after they've been read with OCR in Text view.
 - **Zoom (PDFs):** pinch with two fingers, or use the magnifier button / `+` key / trackpad pinch on desktop. Pinch back out or tap ✕ to return to the book.
 
 ## Stack

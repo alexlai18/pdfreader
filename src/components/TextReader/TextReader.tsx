@@ -1,7 +1,8 @@
-import { memo, useCallback, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { AArrowDown, AArrowUp } from 'lucide-react';
 import { useElementSize } from '../../hooks/useElementSize';
 import { useFullscreen } from '../../hooks/useFullscreen';
+import { useHighlights } from '../../hooks/useHighlights';
 import { useControlsVisibility, useFlipKeys, useTapZones } from '../../hooks/useReaderChrome';
 import { TEXT_SIZE_MAX, TEXT_SIZE_MIN, useTextSize } from '../../hooks/useTextSize';
 /** What the text reader needs from a Word file or a PDF's extracted text. */
@@ -13,6 +14,9 @@ import type { Book } from '../../types/book';
 import { computeBookLayout, renderWindow, visiblePageIndexes, type BookMode } from '../../utils/bookLayout';
 import { PageFlipBook, type PageFlipHandle } from '../PageFlip/PageFlipBook';
 import { ReaderControls, type ReaderAction } from '../ReaderControls/ReaderControls';
+import { SelectionOverlay } from '../Selection/SelectionOverlay';
+import { useTextSelection } from '../Selection/useTextSelection';
+import { createTextSelectionEngine, paintTextHighlights } from './textSelectionEngine';
 import { COLUMN_GAP, columnStyle, pageForBlock, paginate, type TextMetrics } from './paginate';
 import styles from './TextReader.module.scss';
 
@@ -25,6 +29,8 @@ interface TextReaderProps {
   onBlockChange: (block: number) => void;
   /** Extra top-bar buttons, e.g. "Page view" when reading a PDF as text. */
   extraActions?: ReaderAction[];
+  /** Where this text's highlights are stored. */
+  highlightKey: string;
 }
 
 /** Text pages are shaped like a paperback; in practice they fill the screen. */
@@ -83,12 +89,29 @@ function sideFor(index: number, mode: BookMode) {
 }
 
 /** Reader for Word documents: the text is re-typeset into screen-sized pages. */
-export function TextReader({ book, doc, initialBlock, onBlockChange, extraActions = [] }: TextReaderProps) {
+export function TextReader({
+  book,
+  doc,
+  initialBlock,
+  onBlockChange,
+  extraActions = [],
+  highlightKey,
+}: TextReaderProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const flipRef = useRef<PageFlipHandle>(null);
 
   const controls = useControlsVisibility();
+  const highlights = useHighlights(highlightKey);
+  const selectionEngine = useMemo(() => createTextSelectionEngine(styles.flow), []);
+  const textSelection = useTextSelection({
+    stageRef,
+    flipRef,
+    engine: selectionEngine,
+    highlights,
+    onStart: controls.hide,
+  });
+  const { selection, clear: clearSelection } = textSelection;
   const textSize = useTextSize();
   const fullscreen = useFullscreen(rootRef);
   const size = useElementSize(stageRef);
@@ -123,12 +146,13 @@ export function TextReader({ book, doc, initialBlock, onBlockChange, extraAction
       const block = pagination.firstBlock[index] ?? 0;
       setPosition({ block, page: index, pagination });
       onBlockChange(block);
+      clearSelection();
     },
-    [onBlockChange, pagination],
+    [onBlockChange, pagination, clearSelection],
   );
 
   useFlipKeys(flipRef);
-  const tapZones = useTapZones({ flipRef, controls });
+  const tapZones = useTapZones({ flipRef, controls, onTap: textSelection.handleTap });
 
   const actions: ReaderAction[] = [
     {
@@ -147,6 +171,13 @@ export function TextReader({ book, doc, initialBlock, onBlockChange, extraAction
     },
     ...extraActions,
   ];
+
+  // Repaint after every render: page copies come and go as you turn pages.
+  const selectionRange = selection && !selection.highlight ? selection.range : null;
+  useLayoutEffect(
+    () => paintTextHighlights(rootRef.current, styles.flow, highlights.highlights, selectionRange),
+    [highlights.highlights, selectionRange, pageIndex, pagination, metrics],
+  );
 
   const pageCount = pagination?.pageCount ?? 1;
   const mode = layout?.mode ?? 'single';
@@ -191,6 +222,17 @@ export function TextReader({ book, doc, initialBlock, onBlockChange, extraAction
           </div>
         )}
       </div>
+
+      {selection && (
+        <SelectionOverlay
+          engine={selectionEngine}
+          selection={selection}
+          onMoveEnd={textSelection.moveEnd}
+          onColor={textSelection.applyColor}
+          onCopy={textSelection.copy}
+          onRemove={textSelection.removeHighlight}
+        />
+      )}
 
       <ReaderControls
         visible={controls.visible}

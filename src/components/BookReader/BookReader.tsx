@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FlipState } from 'page-flip';
 import type { ReactZoomPanPinchRef } from 'react-zoom-pan-pinch';
 import { Crop, Expand, Shrink, ZoomIn } from 'lucide-react';
 import { useElementSize } from '../../hooks/useElementSize';
 import { useFullscreen } from '../../hooks/useFullscreen';
+import { useHighlights } from '../../hooks/useHighlights';
 import { useControlsVisibility, useFlipKeys, useTapZones } from '../../hooks/useReaderChrome';
 import { useReaderPreferences } from '../../hooks/useReaderPreferences';
 import { PageRenderer } from '../../services/pageRenderer';
 import type { BookTrim } from '../../services/pageTrim';
+import type { PageWordSource } from '../../services/pdfText/wordSource';
 import type { Book } from '../../types/book';
 import {
   computeBookLayout,
@@ -20,6 +22,10 @@ import {
 import { PageFlipBook, type PageFlipHandle } from '../PageFlip/PageFlipBook';
 import { PdfPage, type PageSide } from '../PageFlip/PdfPage';
 import { ReaderControls, type ReaderAction } from '../ReaderControls/ReaderControls';
+import { SelectionOverlay } from '../Selection/SelectionOverlay';
+import { useTextSelection } from '../Selection/useTextSelection';
+import type { PageMark } from '../PageFlip/pageMarks';
+import { createPdfSelectionEngine, marksByPage, PDF_STAGE_ATTRIBUTE } from './pdfSelectionEngine';
 import { MAX_ZOOM, ZOOM_CLOSE_THRESHOLD, ZoomView, type ZoomPage } from '../ZoomView/ZoomView';
 import styles from './BookReader.module.scss';
 
@@ -32,7 +38,13 @@ interface BookReaderProps {
   onPageChange: (page: number) => void;
   /** Extra top-bar buttons, e.g. "Text view". */
   extraActions?: ReaderAction[];
+  /** Word positions for selecting and highlighting text on the page images. */
+  wordSource: PageWordSource;
+  /** Where this book's page-view highlights are stored. */
+  highlightKey: string;
 }
+
+const NO_MARKS: PageMark[] = [];
 
 // Phones get their full 3× density (a phone page is only ~1200 px wide); big
 // screens stop at 2×, where 3× would mean huge images for little visible gain.
@@ -73,6 +85,8 @@ export function BookReader({
   initialPage,
   onPageChange,
   extraActions = [],
+  wordSource,
+  highlightKey,
 }: BookReaderProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -86,6 +100,21 @@ export function BookReader({
   const [zoomPages, setZoomPages] = useState<ZoomPage[] | null>(null);
   const controls = useControlsVisibility();
   const hideControls = controls.hide;
+
+  const highlights = useHighlights(highlightKey);
+  const selectionEngine = useMemo(() => createPdfSelectionEngine(wordSource), [wordSource]);
+  const textSelection = useTextSelection({
+    stageRef,
+    flipRef,
+    engine: selectionEngine,
+    highlights,
+    onStart: hideControls,
+  });
+  const { selection, clear: clearSelection } = textSelection;
+  const marks = useMemo(
+    () => marksByPage(highlights.highlights, selection && !selection.highlight ? selection.range : null),
+    [highlights.highlights, selection],
+  );
 
   const prefs = useReaderPreferences();
   const [bookTrim, setBookTrim] = useState<{ renderer: PageRenderer; trim: BookTrim | null } | null>(null);
@@ -272,8 +301,9 @@ export function BookReader({
     (index: number) => {
       setPageIndex(index);
       onPageChange(index + 1);
+      clearSelection();
     },
-    [onPageChange],
+    [onPageChange, clearSelection],
   );
 
   const onFlipState = useCallback(
@@ -300,7 +330,12 @@ export function BookReader({
   );
   useFlipKeys(flipRef, onZoomKeys);
 
-  const tapZones = useTapZones({ flipRef, controls, isBlocked: () => zoomOpen.current });
+  const tapZones = useTapZones({
+    flipRef,
+    controls,
+    isBlocked: () => zoomOpen.current,
+    onTap: textSelection.handleTap,
+  });
 
 
   const onSeek = useCallback((index: number) => {
@@ -319,6 +354,8 @@ export function BookReader({
         active={index >= first && index <= last}
         trimmed={trim !== null}
         side={sideFor(index, layout.mode)}
+        marks={marks.get(index + 1) ?? NO_MARKS}
+        words={wordSource}
       />
     );
   };
@@ -349,6 +386,7 @@ export function BookReader({
       <div
         ref={stageRef}
         className={`${styles.stage} ${prefs.fit === 'fill' ? styles.fill : ''}`}
+        {...{ [PDF_STAGE_ATTRIBUTE]: '' }}
         {...tapZones}
       >
         {layout && (
@@ -374,6 +412,17 @@ export function BookReader({
           </div>
         )}
       </div>
+
+      {selection && !zoomPages && (
+        <SelectionOverlay
+          engine={selectionEngine}
+          selection={selection}
+          onMoveEnd={textSelection.moveEnd}
+          onColor={textSelection.applyColor}
+          onCopy={textSelection.copy}
+          onRemove={textSelection.removeHighlight}
+        />
+      )}
 
       {zoomPages && (
         <ZoomView

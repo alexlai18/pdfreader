@@ -6,10 +6,12 @@ import { BookReader } from '../../components/BookReader/BookReader';
 import type { ReaderAction } from '../../components/ReaderControls/ReaderControls';
 import { TextReader } from '../../components/TextReader/TextReader';
 import { Spinner } from '../../components/ui/Spinner';
+import { highlightKeys } from '../../hooks/useHighlights';
 import { useBook } from '../../hooks/useLibrary';
 import { useOpenedDocx } from '../../hooks/useOpenedDocx';
 import { useOpenedPdf } from '../../hooks/useOpenedPdf';
 import { useReadingProgress } from '../../hooks/useReadingProgress';
+import { PageWordSource } from '../../services/pdfText/wordSource';
 import type { Book } from '../../types/book';
 import styles from './ReaderPage.module.scss';
 
@@ -58,6 +60,12 @@ function PdfScreen({ book }: { book: Book }) {
     [reportPage],
   );
   const showPages = useCallback(() => setView({ kind: 'page', page: lastPage.current }), []);
+  const doc = pdf.data?.doc;
+  // A fresh source each time page view opens, so pages OCR'd in Text view gain their words.
+  const wordSource = useMemo(
+    () => (doc && view.kind === 'page' ? new PageWordSource(doc, `${user.id}:${book.id}`) : null),
+    [doc, view.kind, user.id, book.id],
+  );
   const textActions: ReaderAction[] = useMemo(
     () => [
       {
@@ -71,7 +79,7 @@ function PdfScreen({ book }: { book: Book }) {
   );
 
   if (pdf.isError) return <OpenFailed />;
-  if (!pdf.data) return <Opening />;
+  if (!pdf.data || (view.kind === 'page' && !wordSource)) return <Opening />;
   if (view.kind === 'text') {
     return (
       <Suspense fallback={<Opening />}>
@@ -95,11 +103,14 @@ function PdfScreen({ book }: { book: Book }) {
       initialPage={view.page}
       onPageChange={onPageChange}
       extraActions={textActions}
+      wordSource={wordSource!}
+      highlightKey={highlightKeys.pdfPages(user.id, book.id)}
     />
   );
 }
 
 function DocxScreen({ book }: { book: Book }) {
+  const user = useUser();
   const docx = useOpenedDocx(book.id);
   // Progress is saved in blocks (paragraphs), which don't change with text size.
   const reportBlock = useReadingProgress(book.id, docx.data?.blockCount ?? book.pageCount);
@@ -111,6 +122,7 @@ function DocxScreen({ book }: { book: Book }) {
       doc={docx.data}
       initialBlock={Math.max(0, (book.progress?.currentPage ?? 1) - 1)}
       onBlockChange={(block) => reportBlock(block + 1)}
+      highlightKey={highlightKeys.text(user.id, book.id)}
     />
   );
 }

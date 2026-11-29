@@ -102,3 +102,24 @@ img {
     animation-duration: 0.01ms !important;
   }
 }
+
+// Highlights in re-typeset text (CSS Custom Highlight API; see textSelectionEngine.ts).
+::highlight(folio-yellow) {
+  background-color: rgba(255, 213, 79, 0.55);
+}
+
+::highlight(folio-green) {
+  background-color: rgba(165, 214, 167, 0.65);
+}
+
+::highlight(folio-blue) {
+  background-color: rgba(144, 202, 249, 0.6);
+}
+
+::highlight(folio-pink) {
+  background-color: rgba(244, 143, 177, 0.55);
+}
+
+::highlight(folio-selection) {
+  background-color: rgba(90, 140, 230, 0.32);
+}

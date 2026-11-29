@@ -3,6 +3,68 @@
   width: 100%;
   height: 100%;
   background: var(--color-page);
+  // Lets .content size itself to the image's shape within the page (cq units).
+  container-type: size;
+}
+
+// The image's exact box ("contain" done in CSS), so highlights can be placed
+// in page coordinates over it.
+.content {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(100cqw, 100cqh * var(--ratio));
+  height: min(100cqh, 100cqw / var(--ratio));
+  transform: translate(-50%, -50%);
+
+  .image {
+    object-fit: fill;
+  }
+}
+
+// In spreads, hug the spine like a real book.
+.left .content {
+  left: auto;
+  right: 0;
+  transform: translateY(-50%);
+}
+
+.right .content {
+  left: 0;
+  transform: translateY(-50%);
+}
+
+.marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.mark {
+  position: absolute;
+  border-radius: 2px;
+  // Multiply keeps the ink dark under the colour, like a real highlighter.
+  mix-blend-mode: multiply;
+}
+
+.yellow {
+  background: rgba(255, 213, 79, 0.55);
+}
+
+.green {
+  background: rgba(165, 214, 167, 0.65);
+}
+
+.blue {
+  background: rgba(144, 202, 249, 0.6);
+}
+
+.pink {
+  background: rgba(244, 143, 177, 0.55);
+}
+
+.selection {
+  background: rgba(90, 140, 230, 0.32);
 }
 
 .image {

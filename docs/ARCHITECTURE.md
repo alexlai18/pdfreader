@@ -53,6 +53,14 @@ The proposed stack holds up for a small private group. Changes and clarification
 - **Saving your place:** stored as the paragraph (top-level block) index, not a page number, because pages change with text size and screen size. `Book.pageCount` is the block count for Word files.
 - **Known limits:** very long documents (hundreds of pages) do more layout work per page turn. Complex Word layouts (text boxes, multi-column sections, footnotes) come out simplified.
 
+### Highlighting
+
+- **Gesture (`components/Selection/useTextSelection.ts`):** hold for 450 ms on a word to start a selection, drag to extend, lift for the menu (four colours, Copy, and Remove for existing highlights). While selecting, finger and mouse moves are stopped in the capture phase so page-flip doesn't fold the page; end events still reach it so it never thinks a drag is stuck. Handles and the menu sit in an overlay above the book, outside page-flip's elements.
+- **Engines (`components/Selection/types.ts`):** each reader maps screen points to its own text.
+  - **PDF page view:** word boxes come from the PDF text layer (`services/pdfText/words.ts`). Each run is split into words using measured font proportions; scanned pages use OCR word boxes. Every page image sits in a box with the exact shape of the region it shows (`PageRenderer.peekRegion`, CSS container units), so page coordinates map straight onto the image even when trimmed or letterboxed. Highlights are drawn there as multiply-blended bands, and a selection stays on one page.
+  - **Text reader (Word files, Text view):** positions are (block, character offset), and the word under the finger is found by caret hit-testing. Highlights are painted with the CSS Custom Highlight API, which adds no elements, so pages never re-break. Safari supports it from 17.2.
+- **Storage (`services/highlightService.ts`):** per book on the device (IndexedDB `folio-highlights`), with page-view and text highlights kept separately because they anchor differently. Removed along with the book. Not synced in the cloud branch yet.
+
 ## 4. Component architecture
 
 ```

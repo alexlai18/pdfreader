@@ -43,6 +43,9 @@ export function useDeleteBook() {
       void import('../services/pdfService').then(({ closeBook }) => closeBook(`${user.id}:${bookId}`));
       void import('../services/docxService').then(({ closeDocx }) => closeDocx(`${user.id}:${bookId}`));
       void import('../services/pdfText/extract').then(({ forgetPdfText }) => forgetPdfText(`${user.id}:${bookId}`));
+      void import('../services/highlightService').then(({ forgetHighlights }) =>
+        forgetHighlights([`${user.id}:${bookId}:pages`, `${user.id}:${bookId}:text`]),
+      );
       queryClient.setQueryData<Book[]>(bookKeys.all(user.id), (books) => books?.filter((b) => b.id !== bookId));
       queryClient.removeQueries({ queryKey: bookKeys.detail(user.id, bookId) });
     },

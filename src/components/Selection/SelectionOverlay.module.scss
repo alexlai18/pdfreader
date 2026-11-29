@@ -1,0 +1,128 @@
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 22;
+  pointer-events: none;
+}
+
+.handle {
+  position: absolute;
+  width: 28px;
+  height: 36px;
+  margin-left: -14px;
+  pointer-events: auto;
+  touch-action: none;
+
+  // Apple-style: a thin stem with a dot at the outer end.
+  &::before {
+    content: '';
+    position: absolute;
+    left: 13px;
+    width: 2px;
+    background: #3478f6;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: 8px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #3478f6;
+  }
+}
+
+.startHandle {
+  &::before {
+    top: 12px;
+    bottom: 0;
+  }
+
+  &::after {
+    top: 0;
+  }
+}
+
+.endHandle {
+  &::before {
+    top: 0;
+    bottom: 12px;
+  }
+
+  &::after {
+    bottom: 0;
+  }
+}
+
+.menu {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 999px;
+  background: rgba(37, 37, 37, 0.94);
+  box-shadow: var(--shadow-popover);
+  pointer-events: auto;
+  transform: translateX(-50%);
+  animation: pop 0.16s var(--ease-out);
+}
+
+.swatch {
+  width: 28px;
+  height: 28px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+
+  &[aria-pressed='true'] {
+    border-color: #fffdf8;
+  }
+}
+
+.yellow {
+  background: #ffd54f;
+}
+
+.green {
+  background: #a5d6a7;
+}
+
+.blue {
+  background: #90caf9;
+}
+
+.pink {
+  background: #f48fb1;
+}
+
+.divider {
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: rgba(255, 253, 248, 0.25);
+}
+
+.action {
+  display: grid;
+  place-items: center;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: #fffdf8;
+  font-size: 0.8125rem;
+  gap: 4px;
+
+  &:hover {
+    background: rgba(255, 253, 248, 0.12);
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.92);
+  }
+}
