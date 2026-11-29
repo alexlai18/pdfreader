@@ -60,9 +60,44 @@ Services: `pdfService` (PDF.js setup, open-book LRU of 2 documents, metadata + c
 - **Repeated downloads**: the last 2 opened documents stay parsed in memory. Phase 3: cache by S3 key in Cache Storage, since pre-signed URLs change every time and defeat the HTTP cache.
 - **Known gaps**: no pinch-zoom inside the book (page-flip owns touches); iPhone Safari has no Fullscreen API (the button hides itself; a home-screen PWA is already chrome-less); page-flip's hard-cover flip uses CSS 3D and can look flat in older WebKit.
 
-## 6. Phase 3 plan (not yet implemented)
+## 6. Roadmap
 
-1. Supabase: `books` and `reading_progress` tables as in the brief, `unique (user_id, book_id)` on progress, RLS `using (user_id = auth.uid())` for all operations.
-2. Auth: Supabase magic-link email; `AuthProvider` subscribes to `onAuthStateChange`.
-3. `/api/upload-url` (POST, verifies Supabase JWT, checks size/type, returns pre-signed PUT for `users/{uid}/{bookId}.pdf` and cover), `/api/download-url` (GET, verifies ownership, 15-minute pre-signed GET).
-4. `supabaseApi` implementing `LibraryApi`; uploads via `XMLHttpRequest` for real progress events.
+| Phase | What | Where |
+| --- | --- | --- |
+| 1–2 | Library, upload, page-flip reader, pinch-to-zoom, installable app | `main` (done) |
+| **3** | **Reflow text mode: words re-typeset to fit the screen, with OCR for scanned PDFs** | not started |
+| 4 | Cloud backend: Supabase auth + data, S3 + CloudFront | `phase-3-cloud` branch (written, untested; it was planned as Phase 3 before reflow took that slot) |
+
+### Phase 3: reflow text mode
+
+**Goal:** a "Text" view alongside the page view. The book's words are re-typeset as live text sized for the phone, with adjustable font size, and still turned as pages with the page-flip animation. This is how a PDF can actually fill a phone screen: re-flowing the words, not scaling the page.
+
+**1. Getting the words (two paths)**
+- **PDFs with a text layer** (most digital PDFs): PDF.js `page.getTextContent()` gives every text run with its position, font size and font name. This is instant, exact and needs no OCR.
+- **Scanned PDFs** (images of pages, with no text layer): OCR the rendered page on the device with **Tesseract.js** (WebAssembly). It runs offline once its files are cached (about 4 MB for the engine plus about 2–4 MB per language). Expect roughly 2–6 s per page on a recent iPhone. Text is detected per page, and the user sees an "is this scanned?" prompt rather than OCR silently running for minutes.
+- **Detection:** a page counts as scanned when `getTextContent()` returns no (or almost no) characters but the page renders non-blank.
+
+**2. Rebuilding the text (the hard part)**
+Text runs come out as positioned fragments, not paragraphs. A heuristic pass per page:
+- **Lines:** group runs into lines by baseline (y), then sort by x.
+- **Columns:** detect columns from gaps in the x coordinates, then read column by column.
+- **Paragraphs:** split where line spacing jumps, at first-line indents, or where a line ends well short of the column width. Rejoin words hyphenated across lines.
+- **Headers and footers:** drop running headers, footers and page numbers that repeat in the same spot across pages.
+- **Headings:** mark lines whose font size is clearly above the body size as headings.
+- **Cache:** store the result per book in IndexedDB so each book is processed once.
+
+Known limits: tables, equations, footnotes and complex magazine layouts won't reflow cleanly. Images are dropped in the first version, and those pages can link back to the page view. Quality depends on the PDF.
+
+**3. Typesetting into pages**
+- Lay the reflowed text into a container the size of one screen page, using CSS multi-column (`column-width` = page width). The browser then breaks the text into screen-sized pages, and the number of columns is the page count.
+- Each column becomes one page element for page-flip, so the turn animation, swipes, taps and spreads all keep working.
+- Re-paginate when the font size or screen size changes. Settings: font size, serif/sans, line spacing.
+
+**4. Keeping your place**
+- Keep a map from each reflowed page to the PDF page it came from. Switching between Page view and Text view keeps you at the same spot, and progress keeps being saved as PDF page numbers, so the library's progress stays correct.
+
+**5. Performance**
+- Extract text in the background, a few pages at a time, starting from the current page.
+- OCR uses one Tesseract worker. Results are cached so a page is never processed twice.
+
+**Suggested build order:** (a) text extraction plus paragraph rebuilding for digital PDFs, (b) typesetting and the Text view toggle, (c) font settings, (d) OCR for scanned pages.
