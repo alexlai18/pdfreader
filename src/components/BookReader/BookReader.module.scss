@@ -15,9 +15,15 @@
 .stage {
   position: absolute;
   inset: 0;
+  // Keeps pages clear of the notch and home indicator in the installed app.
+  padding: var(--safe-top) env(safe-area-inset-right, 0px) var(--safe-bottom) env(safe-area-inset-left, 0px);
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.fill {
+  background: var(--color-page);
 }
 
 .book {

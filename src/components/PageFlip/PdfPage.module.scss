@@ -13,6 +13,15 @@
   animation: fade-in 0.25s ease-out;
 }
 
+// In fill mode a page is wider than its content; hug the spine like a real book.
+.left .image {
+  object-position: right center;
+}
+
+.right .image {
+  object-position: left center;
+}
+
 // Swapping in a sharper image of the same page must not flash.
 .noFade {
   animation: none;

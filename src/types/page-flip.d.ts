@@ -47,6 +47,8 @@ declare module 'page-flip' {
     getPageCount(): number;
     getState(): FlipState;
     getOrientation(): FlipOrientation;
+    /** Returns the live settings object; mutations take effect immediately. */
+    getSettings(): FlipSettings;
     on(event: 'flip', callback: (e: FlipEvent<number>) => void): PageFlip;
     on(event: 'changeState', callback: (e: FlipEvent<FlipState>) => void): PageFlip;
     on(event: 'changeOrientation', callback: (e: FlipEvent<FlipOrientation>) => void): PageFlip;

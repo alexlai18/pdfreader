@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
-import { PageFlip, type FlipState } from 'page-flip';
+import { PageFlip, type FlipCorner, type FlipState } from 'page-flip';
 import type { BookMode } from '../../utils/bookLayout';
 import styles from './PageFlipBook.module.scss';
 
@@ -100,6 +100,25 @@ export function PageFlipBook({
       swipeDistance: 30,
       startPage: Math.min(Math.max(getStartIndex(), 0), pageElements.length - 1),
     });
+
+    // flipNext/flipPrev work by faking a click near the page edge, and
+    // `disableFlipByClick` throws that click away unless it lands on a corner.
+    // In portrait the fake "back" click never does, so swipe-right, our left
+    // tap zone and ← all silently failed. Lift the setting just for these calls
+    // (page-flip's own swipe handler goes through the same instance methods).
+    const settings = flip.getSettings();
+    const allowProgrammatic =
+      (turn: (corner?: FlipCorner) => void) =>
+      (corner?: FlipCorner): void => {
+        settings.disableFlipByClick = false;
+        try {
+          turn(corner);
+        } finally {
+          settings.disableFlipByClick = true;
+        }
+      };
+    flip.flipNext = allowProgrammatic(flip.flipNext.bind(flip));
+    flip.flipPrev = allowProgrammatic(flip.flipPrev.bind(flip));
 
     flip.loadFromHTML(pageElements);
     flip.on('flip', (event) => handleFlip(event.data));

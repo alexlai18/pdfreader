@@ -1,4 +1,6 @@
 export type BookMode = 'single' | 'spread';
+/** `fit`: paper shaped like the PDF page, with a desk around it. `fill`: paper fills the screen. */
+export type PageFit = 'fit' | 'fill';
 
 export interface BookLayout {
   mode: BookMode;
@@ -19,21 +21,43 @@ export function readerPadding(viewportWidth: number): Padding {
 }
 
 /**
- * Fits a book with the given page aspect ratio (width / height) inside the
- * available area. Two-page spreads are used only when the viewport is wide
- * enough that two pages side by side are not much smaller than one would be.
+ * Sizes the book for the available area. Two-page spreads are used only when
+ * the viewport is wide enough that two pages side by side are not much
+ * smaller than one would be.
+ *
+ * In `fit` mode the paper keeps the PDF's aspect ratio. In `fill` mode the
+ * paper takes all the space and the PDF is letterboxed inside it, so content
+ * is as large as it can be without cropping or distortion.
  */
-export function computeBookLayout(width: number, height: number, aspectRatio: number): BookLayout {
-  const padding = readerPadding(width);
+export function computeBookLayout(
+  width: number,
+  height: number,
+  aspectRatio: number,
+  fit: PageFit = 'fit',
+): BookLayout {
+  const padding = fit === 'fill' ? { x: 0, y: 0 } : readerPadding(width);
   const availW = Math.max(0, width - padding.x * 2);
   const availH = Math.max(0, height - padding.y * 2);
 
   const spread = width >= SPREAD_MIN_WIDTH && availH > 0 && availW / availH >= aspectRatio * 1.5;
   const maxPageWidth = spread ? availW / 2 : availW;
+
+  if (fit === 'fill') {
+    return {
+      mode: spread ? 'spread' : 'single',
+      pageWidth: Math.max(1, Math.floor(maxPageWidth)),
+      pageHeight: Math.max(1, Math.floor(availH)),
+    };
+  }
+
   const pageWidth = Math.max(1, Math.floor(Math.min(maxPageWidth, availH * aspectRatio)));
   const pageHeight = Math.max(1, Math.floor(pageWidth / aspectRatio));
-
   return { mode: spread ? 'spread' : 'single', pageWidth, pageHeight };
+}
+
+/** Width the PDF content actually occupies inside a page (it's letterboxed in `fill`). */
+export function contentWidth(layout: BookLayout, aspectRatio: number): number {
+  return Math.min(layout.pageWidth, layout.pageHeight * aspectRatio);
 }
 
 /**
