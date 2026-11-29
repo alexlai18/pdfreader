@@ -124,6 +124,9 @@ export class PageRenderer {
   private readonly cache = new LruCache<string, string>(CACHE_SIZE, (_key, url) => URL.revokeObjectURL(url));
   private readonly inflight = new Map<string, Promise<string>>();
   private readonly analyses = new Map<number, Promise<PageAnalysis>>();
+  private readonly pageBoxes = new Map<number, Promise<Box>>();
+  /** Which part of the page (in points) each rendered image shows. */
+  private readonly regions = new Map<string, Box>();
   private bookTrim: Promise<BookTrim | null> | null = null;
   private queue: Job[] = [];
   private focusPage = 1;
@@ -161,6 +164,14 @@ export class PageRenderer {
     return this.bookTrim;
   }
 
+  /**
+   * The page region an image shows (the whole page, or its margin crop), once
+   * rendered. Lets highlights be placed in page coordinates over the image.
+   */
+  peekRegion(pageNumber: number, trimmed: boolean): Box | undefined {
+    return this.regions.get(`${pageNumber}:${trimmed}`);
+  }
+
   peek(pageNumber: number, width: number, trimmed = false): string | undefined {
     return this.cache.peek(PageRenderer.key(pageNumber, width, trimmed));
   }
@@ -189,6 +200,18 @@ export class PageRenderer {
     for (const job of this.queue) job.reject(new RenderSkippedError());
     this.queue = [];
     this.cache.clear();
+  }
+
+  private pageBox(pageNumber: number): Promise<Box> {
+    let box = this.pageBoxes.get(pageNumber);
+    if (!box) {
+      box = this.doc.getPage(pageNumber).then((page) => {
+        const { width, height } = page.getViewport({ scale: 1 });
+        return { x: 0, y: 0, width, height };
+      });
+      this.pageBoxes.set(pageNumber, box);
+    }
+    return box;
   }
 
   private analysisFor(pageNumber: number): Promise<PageAnalysis> {
@@ -232,7 +255,9 @@ export class PageRenderer {
         }
         const generation = this.generation;
         try {
-          const blob = await renderPageToBlob(this.doc, job.pageNumber, job.width, await this.cropFor(job));
+          const crop = await this.cropFor(job);
+          this.regions.set(`${job.pageNumber}:${job.trimmed}`, crop ?? (await this.pageBox(job.pageNumber)));
+          const blob = await renderPageToBlob(this.doc, job.pageNumber, job.width, crop);
           if (generation !== this.generation) {
             job.reject(new RenderSkippedError());
             continue;

@@ -73,6 +73,8 @@ interface TapZoneOptions {
   controls: ControlsVisibility;
   /** e.g. while a zoom view is open over the book. */
   isBlocked?: () => boolean;
+  /** Runs first; return true to use the tap (closing a selection, opening a highlight). */
+  onTap?: (x: number, y: number) => boolean;
 }
 
 /**
@@ -80,7 +82,7 @@ interface TapZoneOptions {
  * page, anywhere else toggles the controls. Drags and multi-finger touches
  * are never taps.
  */
-export function useTapZones({ flipRef, controls, isBlocked }: TapZoneOptions) {
+export function useTapZones({ flipRef, controls, isBlocked, onTap }: TapZoneOptions) {
   const start = useRef<{ x: number; y: number; time: number } | null>(null);
   const pointersDown = useRef(0);
   const suppress = useRef(false);
@@ -106,11 +108,13 @@ export function useTapZones({ flipRef, controls, isBlocked }: TapZoneOptions) {
 
     const bounds = event.currentTarget.getBoundingClientRect();
     const relativeX = (event.clientX - bounds.left) / bounds.width;
+    const { clientX, clientY } = event;
     // Pointer events fire before page-flip's mouse/touch handlers; waiting a
     // tick lets us see whether it already started a corner flip for this click.
     setTimeout(() => {
       const state = flipRef.current?.getState();
       if (state && state !== 'read') return;
+      if (onTap?.(clientX, clientY)) return;
       if (relativeX < TAP_SIDE_ZONE) flipRef.current?.flipPrev();
       else if (relativeX > 1 - TAP_SIDE_ZONE) flipRef.current?.flipNext();
       else controls.toggle();

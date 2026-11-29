@@ -157,6 +157,8 @@ export function PdfTextView({ book, doc, textKey, initialPage, onPageChange, onP
           onPageChange(page);
         }}
         extraActions={extraActions}
+        // Text view highlights anchor to paragraphs, so they're kept apart from page-view ones.
+        highlightKey={`${textKey}:text`}
       />
       {scanned > 0 && !bannerDismissed && (
         <div className={styles.banner} role="status">

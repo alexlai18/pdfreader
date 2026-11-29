@@ -2,6 +2,7 @@ import * as pdfjs from 'pdfjs-dist';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { createStore, del, get, set } from 'idb-keyval';
 import { ocrPage } from './ocr';
+import type { WordBox } from './words';
 import {
   assemble,
   blocksFromLines,
@@ -17,7 +18,7 @@ import {
 } from './reflow';
 
 /** Bump when extraction changes so cached results are rebuilt. */
-const VERSION = 1;
+const VERSION = 2;
 /** Fewer characters than this on a page and it's treated as a scanned image. */
 const SCANNED_THRESHOLD = 20;
 
@@ -28,6 +29,8 @@ interface CachedText {
   pages: PageLines[];
   /** OCR results by 1-based page number, filled in as pages are read. */
   ocr: Record<number, string>;
+  /** OCR word boxes by page, for highlighting scanned pages in page view. */
+  ocrWords: Record<number, WordBox[]>;
 }
 
 export interface PdfText extends AssembledText {
@@ -109,7 +112,7 @@ export async function extractPdfText(
     pages.push(await pageLines(doc, n));
     if (n % 5 === 0 || n === doc.numPages) onProgress?.({ done: n, total: doc.numPages });
   }
-  const fresh: CachedText = { version: VERSION, pages, ocr: cached?.ocr ?? {} };
+  const fresh: CachedText = { version: VERSION, pages, ocr: cached?.ocr ?? {}, ocrWords: cached?.ocrWords ?? {} };
   await set(key, fresh, textStore);
   return build(fresh);
 }
@@ -130,11 +133,18 @@ export async function ocrScannedPages(
   for (let i = 0; i < pageNumbers.length; i++) {
     if (shouldStop()) break;
     const pageNumber = pageNumbers[i];
-    cached.ocr[pageNumber] = await ocrPage(doc, pageNumber);
+    const result = await ocrPage(doc, pageNumber);
+    cached.ocr[pageNumber] = result.text;
+    cached.ocrWords[pageNumber] = result.words;
     await set(key, cached, textStore);
     onProgress({ done: i + 1, total: pageNumbers.length });
   }
   return build(cached);
+}
+
+/** Word boxes from OCR for a scanned page, if it has been read. */
+export async function cachedOcrWords(key: string, pageNumber: number): Promise<WordBox[] | undefined> {
+  return (await loadCached(key))?.ocrWords[pageNumber];
 }
 
 /** Drops a book's cached text and OCR results (when the book is removed). */

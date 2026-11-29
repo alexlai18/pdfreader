@@ -70,6 +70,12 @@
  */
 .flow {
   column-fill: auto;
+  // Needed for finding the word under a finger (caret hit-testing). page-flip
+  // cancels the touches that would start native selection, so this doesn't
+  // bring up the system selection UI.
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: none;
   font-family: var(--font-serif);
   line-height: 1.55;
   color: var(--color-text);
