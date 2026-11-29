@@ -60,14 +60,9 @@ Services: `pdfService` (PDF.js setup, open-book LRU of 2 documents, metadata + c
 - **Repeated downloads**: the last 2 opened documents stay parsed in memory. Phase 3: cache by S3 key in Cache Storage, since pre-signed URLs change every time and defeat the HTTP cache.
 - **Known gaps**: no pinch-zoom inside the book (page-flip owns touches); iPhone Safari has no Fullscreen API (the button hides itself; a home-screen PWA is already chrome-less); page-flip's hard-cover flip uses CSS 3D and can look flat in older WebKit.
 
-## 6. Phase 3: persistence (implemented)
+## 6. Phase 3 plan (not yet implemented)
 
-Set-up steps: [BACKEND_SETUP.md](BACKEND_SETUP.md).
-
-- **Backend switch:** `VITE_BACKEND=local | cloud` (`src/config.ts`). It picks both the auth service and the `LibraryApi` implementation. Local mode stays fully usable with no accounts.
-- **Auth:** Supabase email + password with email confirmation off, which is the bare minimum. `AuthProvider` reads the stored session on load and follows `onAuthStateChange`.
-- **Data:** `cloudApi` talks to Supabase directly with the anon key; row-level security limits every query to the signed-in user. Progress is an upsert on `(user_id, book_id)`.
-- **Uploads:** client picks the book id → `POST /api/upload-url` (verifies the Supabase token, derives keys from the verified user id, returns 15-minute pre-signed PUTs) → browser PUTs the PDF and cover straight to S3 with XHR progress events → client inserts the `books` row. A failed step deletes any uploaded files.
-- **Reading:** PDFs and covers load from CloudFront at stable URLs (`users/{uid}/{bookId}/…`), so CloudFront and the browser can cache them. PDF.js fetches the PDF in byte ranges.
-- **Deletes:** the row is deleted first (progress cascades), then `POST /api/delete-book` removes the files on a best-effort basis.
-- **Trade-off:** CDN URLs aren't signed. They can't be guessed, but anyone holding one can read the file. CloudFront signed URLs would close that gap at the cost of a signing call per open.
+1. Supabase: `books` and `reading_progress` tables as in the brief, `unique (user_id, book_id)` on progress, RLS `using (user_id = auth.uid())` for all operations.
+2. Auth: Supabase magic-link email; `AuthProvider` subscribes to `onAuthStateChange`.
+3. `/api/upload-url` (POST, verifies Supabase JWT, checks size/type, returns pre-signed PUT for `users/{uid}/{bookId}.pdf` and cover), `/api/download-url` (GET, verifies ownership, 15-minute pre-signed GET).
+4. `supabaseApi` implementing `LibraryApi`; uploads via `XMLHttpRequest` for real progress events.
