@@ -20,4 +20,8 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  {
+    files: ['api/**/*.ts', 'scripts/**/*.mjs', 'vite.config.ts'],
+    languageOptions: { globals: globals.node },
+  },
 ]);
