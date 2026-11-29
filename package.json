@@ -20,6 +20,7 @@
     "@tanstack/react-query": "^5.108.4",
     "idb-keyval": "^6.3.0",
     "lucide-react": "^1.83.0",
+    "mammoth": "1.13.0",
     "page-flip": "^2.0.7",
     "pdfjs-dist": "^4.10.38",
     "react": "^19.3.1",

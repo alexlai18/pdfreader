@@ -45,6 +45,14 @@ The proposed stack holds up for a small private group. Changes and clarification
   - A page with unusually large content gets a slightly bigger crop rather than losing content. The cover is never trimmed.
   - If trimming would save less than 6% of the page area, the book is shown untrimmed.
 
+### Word documents
+
+- **Conversion:** `.docx` files are converted to HTML on the device by `mammoth` (`services/docxService.ts`), which is loaded only when needed. Images stay embedded and get their real sizes written into the markup before layout. Old `.doc` files are rejected with a "save as .docx" message.
+- **Pagination (`components/TextReader/paginate.ts`):** the HTML is laid out in a hidden copy as CSS columns exactly one page wide and tall, so the browser does the page breaking. Each page then shows the same layout shifted by a whole number of columns. Only pages near the current one hold a copy.
+- **Page turning:** the same `PageFlipBook`, tap zones and controls as the PDF reader (`hooks/useReaderChrome.ts`). Controls show A− / A+ for text size.
+- **Saving your place:** stored as the paragraph (top-level block) index, not a page number, because pages change with text size and screen size. `Book.pageCount` is the block count for Word files.
+- **Known limits:** very long documents (hundreds of pages) do more layout work per page turn. Complex Word layouts (text boxes, multi-column sections, footnotes) come out simplified.
+
 ## 4. Component architecture
 
 ```

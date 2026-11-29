@@ -1,6 +1,6 @@
 # Folio
 
-A PDF reader that opens your PDFs like physical books — page-turn animations, two-page spreads, and a quiet, warm reading space. Inspired by Apple Books.
+A reader that opens your PDFs and Word documents like physical books — page-turn animations, two-page spreads, and a quiet, warm reading space. Inspired by Apple Books.
 
 **Status:** this branch (`phase-3-cloud`) adds the cloud backend on top of `main`'s local version: Supabase auth and database, S3 + CloudFront for files, and Vercel functions for upload signing. The code is written but not yet tested against real accounts. Design notes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Account setup: [docs/BACKEND_SETUP.md](docs/BACKEND_SETUP.md).
 
@@ -43,11 +43,12 @@ The installed app opens full screen and works offline once it has loaded once. I
 
 ## Reading controls
 
-- **Turn pages:** drag or swipe a page, click/tap the left or right third of the screen, or use ← → / PageUp / PageDown / Space.
+- **Turn pages:** drag or swipe a page, tap the left or right fifth of the screen, or use ← → / PageUp / PageDown / Space.
 - **Show/hide controls:** tap the middle of the screen (or move the mouse on desktop).
 - **Jump:** drag the slider, or tap the page number to type one.
-- **Zoom:** pinch with two fingers, or use the magnifier button / `+` key / trackpad pinch on desktop. Pinch back out or tap ✕ to return to the book.
+- **Word documents (.docx):** the text is re-typeset into pages that fit your screen. Use the A− / A+ buttons to change the text size; you stay on the same paragraph.
+- **Zoom (PDFs):** pinch with two fingers, or use the magnifier button / `+` key / trackpad pinch on desktop. Pinch back out or tap ✕ to return to the book.
 
 ## Stack
 
-React 19, TypeScript, Vite, React Router, TanStack Query, PDF.js (`pdfjs-dist` 4.x), StPageFlip (`page-flip`), SCSS modules, `react-zoom-pan-pinch`, `lucide-react`, Supabase (`@supabase/supabase-js`), AWS SDK v3 (S3 pre-signing), `idb-keyval` for local mode.
+React 19, TypeScript, Vite, React Router, TanStack Query, PDF.js (`pdfjs-dist` 4.x), StPageFlip (`page-flip`), SCSS modules, `react-zoom-pan-pinch`, `mammoth` (Word → HTML), `lucide-react`, Supabase (`@supabase/supabase-js`), AWS SDK v3 (S3 pre-signing), `idb-keyval` for local mode.

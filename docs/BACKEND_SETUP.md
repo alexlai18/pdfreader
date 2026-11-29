@@ -26,7 +26,7 @@ Everything you need to switch Folio from local (in-browser) storage to the cloud
    ```
 3. Optional: Management → Lifecycle rule → delete incomplete multipart uploads after 1 day.
 
-Files are stored as `users/{userId}/{bookId}/book.pdf` and `cover.jpg`.
+Files are stored as `users/{userId}/{bookId}/book.pdf` (or `book.docx`) and `cover.jpg`.
 
 ### 3. CloudFront distribution
 
@@ -97,7 +97,7 @@ Create a free project in a region near your bucket.
 - Once your friends have signed up: Authentication → Settings → turn off **Allow new users to sign up**.
 
 ### 7. Database
-SQL editor → paste [`supabase/migrations/001_init.sql`](../supabase/migrations/001_init.sql) → **Run**.
+SQL editor → paste [`supabase/migrations/001_init.sql`](../supabase/migrations/001_init.sql) → **Run**, then do the same with [`002_book_format.sql`](../supabase/migrations/002_book_format.sql) (Word document support).
 
 Settings → API: 📝 **Project URL** → `VITE_SUPABASE_URL` and `SUPABASE_URL`; **anon public key** → `VITE_SUPABASE_ANON_KEY` and `SUPABASE_ANON_KEY`.
 

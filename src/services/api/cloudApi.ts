@@ -1,5 +1,5 @@
 import { config } from '../../config';
-import type { Book, ReadingProgress } from '../../types/book';
+import type { Book, BookFormat, ReadingProgress } from '../../types/book';
 import { supabase } from '../supabaseClient';
 import { callApi, putWithProgress } from './http';
 import { NotFoundError, type LibraryApi } from './types';
@@ -14,6 +14,7 @@ interface ProgressRow {
 interface BookRow {
   id: string;
   user_id: string;
+  format: BookFormat;
   title: string;
   author: string | null;
   s3_key: string;
@@ -32,12 +33,12 @@ interface UploadTarget {
   headers: Record<string, string>;
 }
 interface UploadUrls {
-  pdf: UploadTarget;
+  file: UploadTarget;
   cover: UploadTarget | null;
 }
 
 const BOOK_COLUMNS =
-  'id, user_id, title, author, s3_key, cover_key, page_count, file_size, created_at, updated_at, ' +
+  'id, user_id, format, title, author, s3_key, cover_key, page_count, file_size, created_at, updated_at, ' +
   'reading_progress (current_page, progress_percentage, last_opened_at, updated_at)';
 
 const cdnUrl = (key: string) => `${config.cdnUrl}/${key}`;
@@ -58,6 +59,7 @@ function toBook(row: BookRow): Book {
   return {
     id: row.id,
     userId: row.user_id,
+    format: row.format,
     title: row.title,
     author: row.author,
     pageCount: row.page_count,
@@ -81,8 +83,8 @@ function percentFor(currentPage: number, pageCount: number) {
   return pageCount > 0 ? Math.min(100, Math.round((currentPage / pageCount) * 10000) / 100) : 0;
 }
 
-// Upload progress is reported for the PDF only; the cover is tiny.
-const PDF_SHARE = 0.97;
+// Upload progress is reported for the book file only; the cover is tiny.
+const FILE_SHARE = 0.97;
 
 export const cloudApi: LibraryApi = {
   async listBooks() {
@@ -101,11 +103,12 @@ export const cloudApi: LibraryApi = {
     const targets = await callApi<UploadUrls>('/api/upload-url', {
       bookId,
       fileSize: input.file.size,
+      format: input.format,
       hasCover: Boolean(input.cover),
     });
 
     try {
-      await putWithProgress(targets.pdf.url, input.file, targets.pdf.headers, (f) => onProgress?.(f * PDF_SHARE));
+      await putWithProgress(targets.file.url, input.file, targets.file.headers, (f) => onProgress?.(f * FILE_SHARE));
       if (input.cover && targets.cover) {
         await putWithProgress(targets.cover.url, input.cover, targets.cover.headers);
       }
@@ -115,9 +118,10 @@ export const cloudApi: LibraryApi = {
         .insert({
           id: bookId,
           user_id: userId,
+          format: input.format,
           title: input.title,
           author: input.author,
-          s3_key: targets.pdf.key,
+          s3_key: targets.file.key,
           cover_key: input.cover && targets.cover ? targets.cover.key : null,
           page_count: input.pageCount,
           file_size: input.file.size,

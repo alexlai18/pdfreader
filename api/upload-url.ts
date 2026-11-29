@@ -1,7 +1,7 @@
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { requireUserId } from './_lib/auth.js';
-import { bookKeys, parseUploadRequest } from './_lib/books.js';
+import { bookKeys, CONTENT_TYPES, parseUploadRequest } from './_lib/books.js';
 import { env } from './_lib/env.js';
 import { errorResponse, json, readJson } from './_lib/http.js';
 import { s3 } from './_lib/s3.js';
@@ -15,17 +15,17 @@ async function signPut(key: string, contentType: string) {
   return { key, url, headers: { 'Content-Type': contentType } };
 }
 
-/** POST { bookId, fileSize, hasCover } → pre-signed S3 PUT URLs for the PDF (and cover). */
+/** POST { bookId, fileSize, format, hasCover } → pre-signed S3 PUT URLs for the book file (and cover). */
 export async function POST(request: Request): Promise<Response> {
   try {
     const userId = await requireUserId(request);
-    const { bookId, hasCover } = parseUploadRequest(await readJson(request));
-    const keys = bookKeys(userId, bookId);
-    const [pdf, cover] = await Promise.all([
-      signPut(keys.pdf, 'application/pdf'),
+    const { bookId, format, hasCover } = parseUploadRequest(await readJson(request));
+    const keys = bookKeys(userId, bookId, format);
+    const [file, cover] = await Promise.all([
+      signPut(keys.file, CONTENT_TYPES[format]),
       hasCover ? signPut(keys.cover, 'image/jpeg') : Promise.resolve(null),
     ]);
-    return json({ pdf, cover });
+    return json({ file, cover });
   } catch (error) {
     return errorResponse(error);
   }

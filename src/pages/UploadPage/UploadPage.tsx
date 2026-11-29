@@ -6,8 +6,8 @@ import { UploadDropzone } from '../../components/UploadDropzone/UploadDropzone';
 import { Button } from '../../components/ui/Button';
 import { Spinner } from '../../components/ui/Spinner';
 import { useUploadBook } from '../../hooks/useLibrary';
-import { readPdfFile, type PdfFileInfo } from '../../services/pdfService';
-import { validatePdf } from '../../services/uploadService';
+import { readBookFile, type BookFileInfo } from '../../services/bookFileService';
+import { detectBookFile } from '../../services/uploadService';
 import type { Book } from '../../types/book';
 import { formatFileSize, titleFromFilename } from '../../utils/format';
 import styles from './UploadPage.module.scss';
@@ -15,8 +15,8 @@ import styles from './UploadPage.module.scss';
 type Step =
   | { name: 'idle'; error?: string }
   | { name: 'reading'; file: File }
-  | { name: 'ready'; file: File; info: PdfFileInfo }
-  | { name: 'uploading'; file: File; info: PdfFileInfo; progress: number }
+  | { name: 'ready'; file: File; info: BookFileInfo }
+  | { name: 'uploading'; file: File; info: BookFileInfo; progress: number }
   | { name: 'done'; book: Book };
 
 export function UploadPage() {
@@ -27,23 +27,29 @@ export function UploadPage() {
   const [author, setAuthor] = useState('');
 
   const info = step.name === 'ready' || step.name === 'uploading' ? step.info : null;
-  const coverUrl = useMemo(() => (info ? URL.createObjectURL(info.cover) : null), [info]);
+  const coverUrl = useMemo(() => (info?.cover ? URL.createObjectURL(info.cover) : null), [info]);
   useEffect(() => () => void (coverUrl && URL.revokeObjectURL(coverUrl)), [coverUrl]);
 
   const onFile = async (file: File) => {
-    const validation = await validatePdf(file);
-    if (!validation.ok) {
-      setStep({ name: 'idle', error: validation.error });
+    const detected = await detectBookFile(file);
+    if (!detected.ok) {
+      setStep({ name: 'idle', error: detected.error });
       return;
     }
     setStep({ name: 'reading', file });
     try {
-      const parsed = await readPdfFile(file);
+      const parsed = await readBookFile(file, detected.format);
       setTitle(parsed.title ?? titleFromFilename(file.name));
       setAuthor(parsed.author ?? '');
       setStep({ name: 'ready', file, info: parsed });
     } catch {
-      setStep({ name: 'idle', error: 'This PDF could not be opened. It may be damaged or password-protected.' });
+      setStep({
+        name: 'idle',
+        error:
+          detected.format === 'pdf'
+            ? 'This PDF could not be opened. It may be damaged or password-protected.'
+            : 'This Word document could not be opened. It may be damaged.',
+      });
     }
   };
 
@@ -55,6 +61,7 @@ export function UploadPage() {
     upload.mutate(
       {
         input: {
+          format: parsed.format,
           file,
           title: title.trim() || titleFromFilename(file.name),
           author: author.trim() || null,
@@ -80,7 +87,7 @@ export function UploadPage() {
     <div className={styles.page}>
       <header className={styles.header}>
         <h1>Add a book</h1>
-        <p>PDFs are stored privately in your library.</p>
+        <p>PDFs and Word documents are stored privately in your library.</p>
       </header>
 
       {step.name === 'idle' && (
@@ -134,8 +141,8 @@ export function UploadPage() {
 
             <dl className={styles.facts}>
               <div>
-                <dt>Pages</dt>
-                <dd>{step.info.pageCount}</dd>
+                <dt>{step.info.summary.label}</dt>
+                <dd>{step.info.summary.value}</dd>
               </div>
               <div>
                 <dt>Size</dt>
