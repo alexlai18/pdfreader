@@ -1,6 +1,12 @@
+export type BookFormat = 'pdf' | 'docx';
+
 export interface ReadingProgress {
   bookId: string;
-  /** 1-based PDF page number. */
+  /**
+   * 1-based position. PDFs: the page number. Word documents: the index of the
+   * first paragraph/heading on screen, because their page count changes
+   * with screen and font size while paragraphs don't.
+   */
   currentPage: number;
   /** 0–100. */
   progressPercentage: number;
@@ -11,8 +17,10 @@ export interface ReadingProgress {
 export interface Book {
   id: string;
   userId: string;
+  format: BookFormat;
   title: string;
   author: string | null;
+  /** PDFs: pages. Word documents: top-level blocks (see ReadingProgress.currentPage). */
   pageCount: number;
   fileSize: number;
   coverUrl: string | null;
@@ -22,6 +30,7 @@ export interface Book {
 }
 
 export interface NewBookInput {
+  format: BookFormat;
   file: File;
   title: string;
   author: string | null;

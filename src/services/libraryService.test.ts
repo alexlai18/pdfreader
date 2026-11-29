@@ -6,6 +6,7 @@ function book(id: string, title: string, createdAt: string, lastOpenedAt?: strin
   return {
     id,
     userId: 'u',
+    format: 'pdf',
     title,
     author,
     pageCount: 10,

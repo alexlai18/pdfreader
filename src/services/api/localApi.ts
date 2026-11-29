@@ -8,7 +8,8 @@ const filesStore = createStore('folio-files', 'files');
 const coversStore = createStore('folio-covers', 'covers');
 const progressStore = createStore('folio-progress', 'progress');
 
-type StoredBook = Omit<Book, 'coverUrl' | 'progress'> & { hasCover: boolean };
+// `format` is optional because books saved before Word support have none.
+type StoredBook = Omit<Book, 'coverUrl' | 'progress' | 'format'> & { hasCover: boolean; format?: Book['format'] };
 
 const coverUrls = new Map<string, string>();
 
@@ -33,6 +34,7 @@ async function hydrate(book: StoredBook): Promise<Book> {
   return {
     id: book.id,
     userId: book.userId,
+    format: book.format ?? 'pdf',
     title: book.title,
     author: book.author,
     pageCount: book.pageCount,
@@ -74,6 +76,7 @@ export const localApi: LibraryApi = {
     const stored: StoredBook = {
       id: crypto.randomUUID(),
       userId,
+      format: input.format,
       title: input.title,
       author: input.author,
       pageCount: input.pageCount,

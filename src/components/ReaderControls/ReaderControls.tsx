@@ -1,9 +1,19 @@
-import { useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { ChevronLeft, Crop, Expand, Maximize2, Minimize2, Shrink, ZoomIn } from 'lucide-react';
-import type { ReaderPreferences } from '../../hooks/useReaderPreferences';
+import { ChevronLeft, Maximize2, Minimize2 } from 'lucide-react';
 import { pageLabel, type BookMode } from '../../utils/bookLayout';
 import styles from './ReaderControls.module.scss';
+
+/** A top-bar button; each reader (PDF, Word) supplies its own. */
+export interface ReaderAction {
+  key: string;
+  label: string;
+  icon: ReactNode;
+  onClick: () => void;
+  /** For on/off settings: highlighted when true. */
+  pressed?: boolean;
+  disabled?: boolean;
+}
 
 interface ReaderControlsProps {
   visible: boolean;
@@ -13,8 +23,7 @@ interface ReaderControlsProps {
   pageCount: number;
   mode: BookMode;
   onSeek: (index: number) => void;
-  onZoom: () => void;
-  prefs: ReaderPreferences;
+  actions: ReaderAction[];
   onHoldChange: (holding: boolean) => void;
   fullscreen: { supported: boolean; isFullscreen: boolean; toggle: () => void };
 }
@@ -27,8 +36,7 @@ export function ReaderControls({
   pageCount,
   mode,
   onSeek,
-  onZoom,
-  prefs,
+  actions,
   onHoldChange,
   fullscreen,
 }: ReaderControlsProps) {
@@ -67,36 +75,21 @@ export function ReaderControls({
           {author && <span className={styles.author}>{author}</span>}
         </div>
         <div className={styles.topActions}>
-          <button
-            type="button"
-            className={styles.iconButton}
-            onClick={prefs.toggleTrim}
-            aria-label="Trim margins"
-            aria-pressed={prefs.trim}
-            title={prefs.trim ? 'Show full pages' : 'Trim margins'}
-            tabIndex={visible ? 0 : -1}
-          >
-            <Crop size={18} aria-hidden />
-          </button>
-          <button
-            type="button"
-            className={styles.iconButton}
-            onClick={prefs.toggleFit}
-            aria-label={prefs.fit === 'fill' ? 'Fit page' : 'Fill screen'}
-            title={prefs.fit === 'fill' ? 'Fit page' : 'Fill screen'}
-            tabIndex={visible ? 0 : -1}
-          >
-            {prefs.fit === 'fill' ? <Shrink size={18} aria-hidden /> : <Expand size={18} aria-hidden />}
-          </button>
-          <button
-            type="button"
-            className={styles.iconButton}
-            onClick={onZoom}
-            aria-label="Zoom in"
-            tabIndex={visible ? 0 : -1}
-          >
-            <ZoomIn size={19} aria-hidden />
-          </button>
+          {actions.map((action) => (
+            <button
+              key={action.key}
+              type="button"
+              className={styles.iconButton}
+              onClick={action.onClick}
+              aria-label={action.label}
+              aria-pressed={action.pressed}
+              title={action.label}
+              disabled={action.disabled}
+              tabIndex={visible ? 0 : -1}
+            >
+              {action.icon}
+            </button>
+          ))}
           {fullscreen.supported && (
             <button
               type="button"

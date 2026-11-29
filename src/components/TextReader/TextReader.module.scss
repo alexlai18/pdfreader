@@ -1,0 +1,169 @@
+.reader {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--color-page);
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+  // Keeps text clear of the notch and home indicator in the installed app.
+  padding: var(--safe-top) env(safe-area-inset-right, 0px) var(--safe-bottom) env(safe-area-inset-left, 0px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.book {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.page {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: var(--color-page);
+}
+
+.viewport {
+  position: absolute;
+  overflow: hidden;
+}
+
+.folio {
+  position: absolute;
+  right: 0;
+  left: 0;
+  bottom: 14px;
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+// Gutter shading in two-page spreads, matching the PDF reader.
+.left::after,
+.right::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.left::after {
+  background: linear-gradient(to left, rgba(60, 45, 25, 0.12) 0, transparent 6%);
+}
+
+.right::after {
+  background: linear-gradient(to right, rgba(60, 45, 25, 0.14) 0, transparent 6%);
+}
+
+/*
+ * Typography for the converted document. Pagination measures with this same
+ * class, so anything that changes layout must live here (not on the page).
+ */
+.flow {
+  column-fill: auto;
+  font-family: var(--font-serif);
+  line-height: 1.55;
+  color: var(--color-text);
+  text-align: justify;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  orphans: 2;
+  widows: 2;
+  overflow-wrap: break-word;
+
+  > :first-child {
+    margin-top: 0;
+  }
+
+  p {
+    margin: 0 0 0.8em;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    margin: 1.2em 0 0.5em;
+    font-family: var(--font-serif);
+    line-height: 1.25;
+    text-align: left;
+    break-after: avoid;
+  }
+
+  h1 {
+    font-size: 1.6em;
+  }
+
+  h2 {
+    font-size: 1.3em;
+  }
+
+  h3 {
+    font-size: 1.12em;
+  }
+
+  h4,
+  h5,
+  h6 {
+    font-size: 1em;
+  }
+
+  ul,
+  ol {
+    margin: 0 0 0.8em;
+    padding-left: 1.4em;
+  }
+
+  li {
+    margin-bottom: 0.25em;
+  }
+
+  blockquote {
+    margin: 0 0 0.8em;
+    padding-left: 1em;
+    border-left: 2px solid var(--color-accent-soft);
+    color: #555;
+  }
+
+  a {
+    color: var(--color-accent);
+  }
+
+  img {
+    display: block;
+    max-width: 100%;
+    // A picture taller than a page would otherwise be cut by the column break.
+    max-height: var(--page-content-height);
+    height: auto;
+    margin: 0.6em auto;
+    object-fit: contain;
+    break-inside: avoid;
+  }
+
+  table {
+    width: 100%;
+    margin: 0 0 0.8em;
+    border-collapse: collapse;
+    font-size: 0.85em;
+    text-align: left;
+    break-inside: avoid;
+  }
+
+  td,
+  th {
+    padding: 4px 6px;
+    border: 1px solid rgba(37, 37, 37, 0.15);
+    vertical-align: top;
+  }
+}

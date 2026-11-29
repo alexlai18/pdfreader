@@ -1,6 +1,6 @@
 # Folio
 
-A PDF reader that opens your PDFs like physical books — page-turn animations, two-page spreads, and a quiet, warm reading space. Inspired by Apple Books.
+A reader that opens your PDFs and Word documents like physical books — page-turn animations, two-page spreads, and a quiet, warm reading space. Inspired by Apple Books.
 
 **Status:** this branch (`main`) is the **local version**: library, upload, the page-flip reader with pinch-to-zoom, installable as an app. Each device keeps its own library in the browser (IndexedDB); there are no accounts and no server. The cloud backend (Supabase + S3 + CloudFront) is on the [`phase-3-cloud`](https://github.com/alexlai18/pdfreader/tree/phase-3-cloud) branch. Design notes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -43,11 +43,12 @@ The installed app opens full screen and works offline once it has loaded once. B
 
 ## Reading controls
 
-- **Turn pages:** drag or swipe a page, click/tap the left or right third of the screen, or use ← → / PageUp / PageDown / Space.
+- **Turn pages:** drag or swipe a page, tap the left or right fifth of the screen, or use ← → / PageUp / PageDown / Space.
 - **Show/hide controls:** tap the middle of the screen (or move the mouse on desktop).
 - **Jump:** drag the slider, or tap the page number to type one.
-- **Zoom:** pinch with two fingers, or use the magnifier button / `+` key / trackpad pinch on desktop. Pinch back out or tap ✕ to return to the book.
+- **Word documents (.docx):** the text is re-typeset into pages that fit your screen. Use the A− / A+ buttons to change the text size; you stay on the same paragraph.
+- **Zoom (PDFs):** pinch with two fingers, or use the magnifier button / `+` key / trackpad pinch on desktop. Pinch back out or tap ✕ to return to the book.
 
 ## Stack
 
-React 19, TypeScript, Vite, React Router, TanStack Query, PDF.js (`pdfjs-dist` 4.x), StPageFlip (`page-flip`), SCSS modules, `react-zoom-pan-pinch`, `idb-keyval`, `lucide-react`.
+React 19, TypeScript, Vite, React Router, TanStack Query, PDF.js (`pdfjs-dist` 4.x), StPageFlip (`page-flip`), SCSS modules, `react-zoom-pan-pinch`, `mammoth` (Word → HTML), `idb-keyval`, `lucide-react`.

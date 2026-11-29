@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FlipState } from 'page-flip';
 import type { ReactZoomPanPinchRef } from 'react-zoom-pan-pinch';
+import { Crop, Expand, Shrink, ZoomIn } from 'lucide-react';
 import { useElementSize } from '../../hooks/useElementSize';
 import { useFullscreen } from '../../hooks/useFullscreen';
+import { useControlsVisibility, useFlipKeys, useTapZones } from '../../hooks/useReaderChrome';
 import { useReaderPreferences } from '../../hooks/useReaderPreferences';
 import { PageRenderer } from '../../services/pageRenderer';
 import type { BookTrim } from '../../services/pageTrim';
@@ -17,7 +19,7 @@ import {
 } from '../../utils/bookLayout';
 import { PageFlipBook, type PageFlipHandle } from '../PageFlip/PageFlipBook';
 import { PdfPage, type PageSide } from '../PageFlip/PdfPage';
-import { ReaderControls } from '../ReaderControls/ReaderControls';
+import { ReaderControls, type ReaderAction } from '../ReaderControls/ReaderControls';
 import { MAX_ZOOM, ZOOM_CLOSE_THRESHOLD, ZoomView, type ZoomPage } from '../ZoomView/ZoomView';
 import styles from './BookReader.module.scss';
 
@@ -30,11 +32,6 @@ interface BookReaderProps {
   onPageChange: (page: number) => void;
 }
 
-const CONTROLS_TIMEOUT_MS = 3000;
-const TAP_SLOP_PX = 10;
-const TAP_MAX_MS = 400;
-/** Fraction of the screen at each side that turns the page on tap. */
-const TAP_SIDE_ZONE = 0.3;
 // Phones get their full 3× density (a phone page is only ~1200 px wide); big
 // screens stop at 2×, where 3× would mean huge images for little visible gain.
 const MAX_DPR_SINGLE = 3;
@@ -71,18 +68,14 @@ export function BookReader({ book, pageCount, aspectRatio, renderer, initialPage
   const stageRef = useRef<HTMLDivElement>(null);
   const flipRef = useRef<PageFlipHandle>(null);
   const zoomRef = useRef<ReactZoomPanPinchRef>(null);
-  const tapStart = useRef<{ x: number; y: number; time: number } | null>(null);
-  const pointersDown = useRef(0);
-  const suppressTap = useRef(false);
-  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const holdingControls = useRef(false);
   const pinch = useRef<PinchHandoff | null>(null);
   const zoomOpen = useRef(false);
   const pendingZoom = useRef<{ scale: number; x: number; y: number } | null>(null);
 
   const [pageIndex, setPageIndex] = useState(() => Math.min(Math.max(initialPage - 1, 0), pageCount - 1));
-  const [controlsVisible, setControlsVisible] = useState(true);
   const [zoomPages, setZoomPages] = useState<ZoomPage[] | null>(null);
+  const controls = useControlsVisibility();
+  const hideControls = controls.hide;
 
   const prefs = useReaderPreferences();
   const [bookTrim, setBookTrim] = useState<{ renderer: PageRenderer; trim: BookTrim | null } | null>(null);
@@ -124,29 +117,6 @@ export function BookReader({ book, pageCount, aspectRatio, renderer, initialPage
     latest.current = { layout, pageIndex };
   });
 
-  const scheduleHide = useCallback(() => {
-    if (hideTimer.current) clearTimeout(hideTimer.current);
-    hideTimer.current = setTimeout(() => {
-      if (!holdingControls.current) setControlsVisible(false);
-    }, CONTROLS_TIMEOUT_MS);
-  }, []);
-
-  const showControls = useCallback(() => {
-    setControlsVisible(true);
-    scheduleHide();
-  }, [scheduleHide]);
-
-  const hideControls = useCallback(() => {
-    if (hideTimer.current) clearTimeout(hideTimer.current);
-    setControlsVisible(false);
-  }, []);
-
-  useEffect(() => {
-    scheduleHide();
-    return () => {
-      if (hideTimer.current) clearTimeout(hideTimer.current);
-    };
-  }, [scheduleHide]);
 
   // ---- Zoom -----------------------------------------------------------------
 
@@ -303,86 +273,30 @@ export function BookReader({ book, pageCount, aspectRatio, renderer, initialPage
     [hideControls],
   );
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+  const onZoomKeys = useCallback(
+    (event: KeyboardEvent) => {
       if (zoomOpen.current) {
         if (event.key === 'Escape') requestCloseZoom();
-        return;
+        return true;
       }
-      if (['ArrowRight', 'PageDown', ' '].includes(event.key)) {
-        event.preventDefault();
-        flipRef.current?.flipNext();
-      } else if (['ArrowLeft', 'PageUp'].includes(event.key)) {
-        event.preventDefault();
-        flipRef.current?.flipPrev();
-      } else if (event.key === '+' || event.key === '=') {
+      if (event.key === '+' || event.key === '=') {
         event.preventDefault();
         zoomToCentre();
+        return true;
       }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [requestCloseZoom, zoomToCentre]);
+      return false;
+    },
+    [requestCloseZoom, zoomToCentre],
+  );
+  useFlipKeys(flipRef, onZoomKeys);
 
-  const onPointerDown = (event: PointerEvent) => {
-    pointersDown.current += 1;
-    // A second finger makes this a pinch, never a tap.
-    if (pointersDown.current > 1) suppressTap.current = true;
-    tapStart.current = { x: event.clientX, y: event.clientY, time: event.timeStamp };
-  };
+  const tapZones = useTapZones({ flipRef, controls, isBlocked: () => zoomOpen.current });
 
-  const onPointerUp = (event: PointerEvent) => {
-    pointersDown.current = Math.max(0, pointersDown.current - 1);
-    const start = tapStart.current;
-    tapStart.current = null;
-    if (suppressTap.current) {
-      if (pointersDown.current === 0) suppressTap.current = false;
-      return;
-    }
-    if (!start || zoomOpen.current) return;
-    const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y);
-    if (moved > TAP_SLOP_PX || event.timeStamp - start.time > TAP_MAX_MS) return;
-
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const relativeX = (event.clientX - bounds.left) / bounds.width;
-    // On touch screens going back is a swipe, so a stray tap near the left
-    // edge doesn't jump backwards; only the right side turns forward.
-    const backZone = event.pointerType === 'touch' ? 0 : TAP_SIDE_ZONE;
-    // Pointer events fire before page-flip's mouse/touch handlers; waiting a
-    // tick lets us see whether it already started a corner flip for this click.
-    setTimeout(() => {
-      const state = flipRef.current?.getState();
-      if (state && state !== 'read') return;
-      if (relativeX < backZone) flipRef.current?.flipPrev();
-      else if (relativeX > 1 - TAP_SIDE_ZONE) flipRef.current?.flipNext();
-      else if (controlsVisible) hideControls();
-      else showControls();
-    }, 0);
-  };
-
-  const onPointerCancel = () => {
-    pointersDown.current = Math.max(0, pointersDown.current - 1);
-    tapStart.current = null;
-    if (pointersDown.current === 0) suppressTap.current = false;
-  };
-
-  const onPointerMove = (event: PointerEvent) => {
-    if (event.pointerType === 'mouse' && !tapStart.current && !controlsVisible) showControls();
-  };
 
   const onSeek = useCallback((index: number) => {
     flipRef.current?.turnToPage(index);
   }, []);
 
-  const onHoldChange = useCallback(
-    (holding: boolean) => {
-      holdingControls.current = holding;
-      if (!holding) scheduleHide();
-    },
-    [scheduleHide],
-  );
 
   const renderPage = (index: number) => {
     if (!layout) return null;
@@ -399,6 +313,23 @@ export function BookReader({ book, pageCount, aspectRatio, renderer, initialPage
     );
   };
 
+  const actions: ReaderAction[] = [
+    {
+      key: 'trim',
+      label: prefs.trim ? 'Show full pages' : 'Trim margins',
+      icon: <Crop size={18} aria-hidden />,
+      onClick: prefs.toggleTrim,
+      pressed: prefs.trim,
+    },
+    {
+      key: 'fit',
+      label: prefs.fit === 'fill' ? 'Fit page' : 'Fill screen',
+      icon: prefs.fit === 'fill' ? <Shrink size={18} aria-hidden /> : <Expand size={18} aria-hidden />,
+      onClick: prefs.toggleFit,
+    },
+    { key: 'zoom', label: 'Zoom in', icon: <ZoomIn size={19} aria-hidden />, onClick: zoomToCentre },
+  ];
+
   const visible = layout ? visiblePageIndexes(pageIndex, pageCount, layout.mode) : [];
   const offset = layout ? spreadOffset(pageIndex, pageCount, layout.mode, layout.pageWidth) : 0;
 
@@ -407,10 +338,7 @@ export function BookReader({ book, pageCount, aspectRatio, renderer, initialPage
       <div
         ref={stageRef}
         className={`${styles.stage} ${prefs.fit === 'fill' ? styles.fill : ''}`}
-        onPointerDown={onPointerDown}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerCancel}
-        onPointerMove={onPointerMove}
+        {...tapZones}
       >
         {layout && (
           <div
@@ -450,16 +378,15 @@ export function BookReader({ book, pageCount, aspectRatio, renderer, initialPage
       )}
 
       <ReaderControls
-        visible={controlsVisible && !zoomPages}
+        visible={controls.visible && !zoomPages}
         title={book.title}
         author={book.author}
         pageIndex={visible[0] ?? pageIndex}
         pageCount={pageCount}
         mode={layout?.mode ?? 'single'}
         onSeek={onSeek}
-        onZoom={zoomToCentre}
-        prefs={prefs}
-        onHoldChange={onHoldChange}
+        actions={actions}
+        onHoldChange={controls.onHoldChange}
         fullscreen={fullscreen}
       />
     </div>

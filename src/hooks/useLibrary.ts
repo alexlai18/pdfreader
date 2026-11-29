@@ -41,6 +41,7 @@ export function useDeleteBook() {
     onSuccess: (_data, bookId) => {
       // Dynamic so the library screen doesn't pull pdf.js into its bundle.
       void import('../services/pdfService').then(({ closeBook }) => closeBook(`${user.id}:${bookId}`));
+      void import('../services/docxService').then(({ closeDocx }) => closeDocx(`${user.id}:${bookId}`));
       queryClient.setQueryData<Book[]>(bookKeys.all(user.id), (books) => books?.filter((b) => b.id !== bookId));
       queryClient.removeQueries({ queryKey: bookKeys.detail(user.id, bookId) });
     },

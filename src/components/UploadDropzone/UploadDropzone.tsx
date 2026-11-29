@@ -1,6 +1,6 @@
 import { useRef, useState, type DragEvent } from 'react';
 import { FileUp } from 'lucide-react';
-import { MAX_FILE_SIZE } from '../../services/uploadService';
+import { ACCEPTED_FILE_TYPES, MAX_FILE_SIZE } from '../../services/uploadService';
 import styles from './UploadDropzone.module.scss';
 
 interface UploadDropzoneProps {
@@ -36,7 +36,7 @@ export function UploadDropzone({ onFile, disabled }: UploadDropzoneProps) {
       <div className={styles.icon}>
         <FileUp size={28} strokeWidth={1.5} aria-hidden />
       </div>
-      <p className={styles.primary}>Drop a PDF here</p>
+      <p className={styles.primary}>Drop a PDF or Word file here</p>
       <p className={styles.secondary}>or</p>
       <button
         type="button"
@@ -46,11 +46,11 @@ export function UploadDropzone({ onFile, disabled }: UploadDropzoneProps) {
       >
         Choose file
       </button>
-      <p className={styles.hint}>PDF up to {MAX_FILE_SIZE / 1024 / 1024} MB</p>
+      <p className={styles.hint}>PDF or Word (.docx), up to {MAX_FILE_SIZE / 1024 / 1024} MB</p>
       <input
         ref={inputRef}
         type="file"
-        accept="application/pdf,.pdf"
+        accept={ACCEPTED_FILE_TYPES}
         hidden
         onChange={(e) => {
           const file = e.target.files?.[0];
