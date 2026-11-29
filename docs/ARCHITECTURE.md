@@ -34,6 +34,17 @@ The proposed stack holds up for a small private group. Changes and clarification
 - Tap handling: page-flip's click-to-flip is disabled except on corners; the reader detects taps with pointer events (left 30% = back, right 30% = forward, middle = toggle controls) and defers a tick to skip taps that page-flip already turned into a corner flip. Drags and swipes stay with page-flip. Arrow / PageUp / PageDown / Space flip on desktop.
 - With `showCover`, a closed book (cover alone on the right) is shifted half a page so it sits centred, and slides back when opened.
 
+### Sharpness and margin trimming
+
+- **Sharpness:** single-page (phone) mode renders at up to 3× pixel density, and spreads stop at 2×. Pages are encoded as JPEG at 95% quality.
+- **Fill vs Fit:** Fill makes the paper take the whole screen with the PDF scaled inside it; Fit keeps the PDF's own shape.
+- **Trimming margins (`services/pageTrim.ts`):**
+  - Sample up to 12 pages, rendering each at 400 px and finding its text block from dark-pixel row and column counts. Speckles are ignored, as are solid lines right at the page edge (scan borders).
+  - The book's crop size (in PDF points) is the 85th percentile of the text block sizes plus 3% padding.
+  - Each page is cropped to that size, centred on its own text, so every page renders at the same scale even when page sizes or text positions differ.
+  - A page with unusually large content gets a slightly bigger crop rather than losing content. The cover is never trimmed.
+  - If trimming would save less than 6% of the page area, the book is shown untrimmed.
+
 ## 4. Component architecture
 
 ```
@@ -60,7 +71,49 @@ Services: `pdfService` (PDF.js setup, open-book LRU of 2 documents, metadata + c
 - **Repeated downloads**: the last 2 opened documents stay parsed in memory. Phase 3: cache by S3 key in Cache Storage, since pre-signed URLs change every time and defeat the HTTP cache.
 - **Known gaps**: no pinch-zoom inside the book (page-flip owns touches); iPhone Safari has no Fullscreen API (the button hides itself; a home-screen PWA is already chrome-less); page-flip's hard-cover flip uses CSS 3D and can look flat in older WebKit.
 
-## 6. Phase 3: persistence (implemented)
+## 6. Roadmap
+
+| Phase | What | Where |
+| --- | --- | --- |
+| 1–2 | Library, upload, page-flip reader, pinch-to-zoom, installable app | `main` (done) |
+| **3** | **Reflow text mode: words re-typeset to fit the screen, with OCR for scanned PDFs** | not started |
+| 4 | Cloud backend: Supabase auth + data, S3 + CloudFront | `phase-3-cloud` branch (written, untested; it was planned as Phase 3 before reflow took that slot) |
+
+### Phase 3: reflow text mode
+
+**Goal:** a "Text" view alongside the page view. The book's words are re-typeset as live text sized for the phone, with adjustable font size, and still turned as pages with the page-flip animation. This is how a PDF can actually fill a phone screen: re-flowing the words, not scaling the page.
+
+**1. Getting the words (two paths)**
+- **PDFs with a text layer** (most digital PDFs): PDF.js `page.getTextContent()` gives every text run with its position, font size and font name. This is instant, exact and needs no OCR.
+- **Scanned PDFs** (images of pages, with no text layer): OCR the rendered page on the device with **Tesseract.js** (WebAssembly). It runs offline once its files are cached (about 4 MB for the engine plus about 2–4 MB per language). Expect roughly 2–6 s per page on a recent iPhone. Text is detected per page, and the user sees an "is this scanned?" prompt rather than OCR silently running for minutes.
+- **Detection:** a page counts as scanned when `getTextContent()` returns no (or almost no) characters but the page renders non-blank.
+
+**2. Rebuilding the text (the hard part)**
+Text runs come out as positioned fragments, not paragraphs. A heuristic pass per page:
+- **Lines:** group runs into lines by baseline (y), then sort by x.
+- **Columns:** detect columns from gaps in the x coordinates, then read column by column.
+- **Paragraphs:** split where line spacing jumps, at first-line indents, or where a line ends well short of the column width. Rejoin words hyphenated across lines.
+- **Headers and footers:** drop running headers, footers and page numbers that repeat in the same spot across pages.
+- **Headings:** mark lines whose font size is clearly above the body size as headings.
+- **Cache:** store the result per book in IndexedDB so each book is processed once.
+
+Known limits: tables, equations, footnotes and complex magazine layouts won't reflow cleanly. Images are dropped in the first version, and those pages can link back to the page view. Quality depends on the PDF.
+
+**3. Typesetting into pages**
+- Lay the reflowed text into a container the size of one screen page, using CSS multi-column (`column-width` = page width). The browser then breaks the text into screen-sized pages, and the number of columns is the page count.
+- Each column becomes one page element for page-flip, so the turn animation, swipes, taps and spreads all keep working.
+- Re-paginate when the font size or screen size changes. Settings: font size, serif/sans, line spacing.
+
+**4. Keeping your place**
+- Keep a map from each reflowed page to the PDF page it came from. Switching between Page view and Text view keeps you at the same spot, and progress keeps being saved as PDF page numbers, so the library's progress stays correct.
+
+**5. Performance**
+- Extract text in the background, a few pages at a time, starting from the current page.
+- OCR uses one Tesseract worker. Results are cached so a page is never processed twice.
+
+**Suggested build order:** (a) text extraction plus paragraph rebuilding for digital PDFs, (b) typesetting and the Text view toggle, (c) font settings, (d) OCR for scanned pages.
+
+## 7. Phase 4: cloud persistence (implemented on this branch)
 
 Set-up steps: [BACKEND_SETUP.md](BACKEND_SETUP.md).
 
