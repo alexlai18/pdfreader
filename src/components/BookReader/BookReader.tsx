@@ -3,10 +3,12 @@ import type { FlipState } from 'page-flip';
 import type { ReactZoomPanPinchRef } from 'react-zoom-pan-pinch';
 import { useElementSize } from '../../hooks/useElementSize';
 import { useFullscreen } from '../../hooks/useFullscreen';
+import { usePageFit } from '../../hooks/usePageFit';
 import { PageRenderer } from '../../services/pageRenderer';
 import type { Book } from '../../types/book';
 import {
   computeBookLayout,
+  contentWidth,
   renderWindow,
   spreadOffset,
   visiblePageIndexes,
@@ -30,6 +32,8 @@ interface BookReaderProps {
 const CONTROLS_TIMEOUT_MS = 3000;
 const TAP_SLOP_PX = 10;
 const TAP_MAX_MS = 400;
+/** Fraction of the screen at each side that turns the page on tap. */
+const TAP_SIDE_ZONE = 0.3;
 // Retina is plenty for page images; DPR 3 phones would triple memory for little gain.
 const MAX_DPR = 2;
 const MAX_RENDER_WIDTH = 2000;
@@ -77,16 +81,17 @@ export function BookReader({ book, pageCount, aspectRatio, renderer, initialPage
   const [controlsVisible, setControlsVisible] = useState(true);
   const [zoomPages, setZoomPages] = useState<ZoomPage[] | null>(null);
 
+  const pageFit = usePageFit();
   const size = useElementSize(stageRef);
-  const layout = size ? computeBookLayout(size.width, size.height, aspectRatio) : null;
+  const layout = size ? computeBookLayout(size.width, size.height, aspectRatio, pageFit.fit) : null;
   const fullscreen = useFullscreen(rootRef);
 
   const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
-  const renderWidth = layout
-    ? Math.min(MAX_RENDER_WIDTH, PageRenderer.quantizeWidth(layout.pageWidth * dpr))
-    : 0;
+  // Render at the size the PDF is actually drawn, not the (possibly larger) paper.
+  const drawnWidth = layout ? contentWidth(layout, aspectRatio) : 0;
+  const renderWidth = layout ? Math.min(MAX_RENDER_WIDTH, PageRenderer.quantizeWidth(drawnWidth * dpr)) : 0;
   const sharpWidth = layout
-    ? Math.min(MAX_ZOOM_RENDER_WIDTH, PageRenderer.quantizeWidth(layout.pageWidth * dpr * ZOOM_RENDER_FACTOR))
+    ? Math.min(MAX_ZOOM_RENDER_WIDTH, PageRenderer.quantizeWidth(drawnWidth * dpr * ZOOM_RENDER_FACTOR))
     : 0;
 
   useEffect(() => {
@@ -322,13 +327,16 @@ export function BookReader({ book, pageCount, aspectRatio, renderer, initialPage
 
     const bounds = event.currentTarget.getBoundingClientRect();
     const relativeX = (event.clientX - bounds.left) / bounds.width;
+    // On touch screens going back is a swipe, so a stray tap near the left
+    // edge doesn't jump backwards; only the right side turns forward.
+    const backZone = event.pointerType === 'touch' ? 0 : TAP_SIDE_ZONE;
     // Pointer events fire before page-flip's mouse/touch handlers; waiting a
     // tick lets us see whether it already started a corner flip for this click.
     setTimeout(() => {
       const state = flipRef.current?.getState();
       if (state && state !== 'read') return;
-      if (relativeX < 0.3) flipRef.current?.flipPrev();
-      else if (relativeX > 0.7) flipRef.current?.flipNext();
+      if (relativeX < backZone) flipRef.current?.flipPrev();
+      else if (relativeX > 1 - TAP_SIDE_ZONE) flipRef.current?.flipNext();
       else if (controlsVisible) hideControls();
       else showControls();
     }, 0);
@@ -377,7 +385,7 @@ export function BookReader({ book, pageCount, aspectRatio, renderer, initialPage
     <div ref={rootRef} className={styles.reader}>
       <div
         ref={stageRef}
-        className={styles.stage}
+        className={`${styles.stage} ${pageFit.fit === 'fill' ? styles.fill : ''}`}
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
@@ -428,6 +436,7 @@ export function BookReader({ book, pageCount, aspectRatio, renderer, initialPage
         mode={layout?.mode ?? 'single'}
         onSeek={onSeek}
         onZoom={zoomToCentre}
+        pageFit={pageFit}
         onHoldChange={onHoldChange}
         fullscreen={fullscreen}
       />

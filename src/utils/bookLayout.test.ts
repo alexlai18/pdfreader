@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   computeBookLayout,
+  contentWidth,
   pageLabel,
   renderWindow,
   spreadOffset,
@@ -30,6 +31,23 @@ describe('computeBookLayout', () => {
   it('preserves the aspect ratio', () => {
     const { pageWidth, pageHeight } = computeBookLayout(1200, 800, A4);
     expect(Math.abs(pageWidth / pageHeight - A4)).toBeLessThan(0.01);
+  });
+});
+
+describe('fill mode', () => {
+  it('makes a single page fill the whole phone screen', () => {
+    expect(computeBookLayout(390, 844, A4, 'fill')).toEqual({ mode: 'single', pageWidth: 390, pageHeight: 844 });
+  });
+
+  it('splits the screen into two full-height pages for a spread', () => {
+    expect(computeBookLayout(1440, 900, A4, 'fill')).toEqual({ mode: 'spread', pageWidth: 720, pageHeight: 900 });
+  });
+
+  it('reports the letterboxed content width', () => {
+    const phone = computeBookLayout(390, 844, A4, 'fill');
+    expect(contentWidth(phone, A4)).toBe(390);
+    const desktop = computeBookLayout(1440, 900, A4, 'fill');
+    expect(contentWidth(desktop, A4)).toBeCloseTo(900 * A4);
   });
 });
 
