@@ -86,6 +86,9 @@ export const localApi: LibraryApi = {
     await set(stored.id, input.file, filesStore);
     if (input.cover) await set(stored.id, input.cover, coversStore);
     await set(stored.id, stored, booksStore);
+    // Without this, browsers may clear IndexedDB under storage pressure,
+    // and in local mode that would delete the whole library.
+    void navigator.storage?.persist?.().catch(() => {});
     return hydrate(stored);
   },
 

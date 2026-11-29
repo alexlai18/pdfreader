@@ -2,7 +2,7 @@
 
 A PDF reader that opens your PDFs like physical books — page-turn animations, two-page spreads, and a quiet, warm reading space. Inspired by Apple Books.
 
-**Status:** Phase 1 (frontend foundation) and Phase 2 (PDF reader) are done. Books are stored locally in the browser (IndexedDB) behind the same API interface that Supabase + S3 will implement in Phase 3. Design notes are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**Status:** this branch (`main`) is the **local version**: library, upload, the page-flip reader with pinch-to-zoom, installable as an app. Each device keeps its own library in the browser (IndexedDB); there are no accounts and no server. The cloud backend (Supabase + S3 + CloudFront) is on the [`phase-3-cloud`](https://github.com/alexlai18/pdfreader/tree/phase-3-cloud) branch. Design notes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Getting started
 
@@ -24,12 +24,30 @@ Sign in with any email (local mode), add a PDF on the Add book screen, and open 
 
 `postinstall` copies PDF.js CMaps and standard fonts into `public/pdfjs/` (gitignored).
 
+## Deploying (local version)
+
+It's a static site, so no environment variables or server are needed.
+
+- **Vercel:** import the repo. `vercel.json` sets the Vite preset, the rewrite that lets page links work on refresh, and cache headers.
+- **Anywhere else:** run `npm run build`, upload `dist/`, and make sure unknown paths serve `index.html`.
+
+HTTPS is required to install it as an app. Vercel provides it.
+
+## Installing as an app
+
+- **iPhone / iPad:** open the site in Safari → Share → **Add to Home Screen**.
+- **Android:** open it in Chrome → ⋮ → **Install app**.
+- **Desktop Chrome / Edge:** use the install icon in the address bar.
+
+The installed app opens full screen and works offline once it has loaded once. Books stay on that device: each phone or browser has its own library until the cloud branch is in use. Deleting the app or clearing the site's data deletes its books.
+
 ## Reading controls
 
 - **Turn pages:** drag or swipe a page, click/tap the left or right third of the screen, or use ← → / PageUp / PageDown / Space.
 - **Show/hide controls:** tap the middle of the screen (or move the mouse on desktop).
 - **Jump:** drag the slider, or tap the page number to type one.
+- **Zoom:** pinch with two fingers, or use the magnifier button / `+` key / trackpad pinch on desktop. Pinch back out or tap ✕ to return to the book.
 
 ## Stack
 
-React 19, TypeScript, Vite, React Router, TanStack Query, PDF.js (`pdfjs-dist` 4.x), StPageFlip (`page-flip`), SCSS modules, `idb-keyval`, `lucide-react`.
+React 19, TypeScript, Vite, React Router, TanStack Query, PDF.js (`pdfjs-dist` 4.x), StPageFlip (`page-flip`), SCSS modules, `react-zoom-pan-pinch`, `idb-keyval`, `lucide-react`.
