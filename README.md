@@ -2,7 +2,7 @@
 
 A PDF reader that opens your PDFs like physical books — page-turn animations, two-page spreads, and a quiet, warm reading space. Inspired by Apple Books.
 
-**Status:** this branch (`main`) is the **local version**: library, upload, the page-flip reader with pinch-to-zoom, installable as an app. Each device keeps its own library in the browser (IndexedDB); there are no accounts and no server. The cloud backend (Supabase + S3 + CloudFront) is on the [`phase-3-cloud`](https://github.com/alexlai18/pdfreader/tree/phase-3-cloud) branch. Design notes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**Status:** this branch (`phase-3-cloud`) adds the cloud backend on top of `main`'s local version: Supabase auth and database, S3 + CloudFront for files, and Vercel functions for upload signing. The code is written but not yet tested against real accounts. Design notes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Account setup: [docs/BACKEND_SETUP.md](docs/BACKEND_SETUP.md).
 
 ## Getting started
 
@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-Sign in with any email (local mode), add a PDF on the Add book screen, and open it from the library.
+With `VITE_BACKEND=local` in `.env.local`, everything stays in your browser: sign in with any email, add a PDF, and open it from the library. For cloud mode, follow [docs/BACKEND_SETUP.md](docs/BACKEND_SETUP.md) and copy [.env.example](.env.example) to `.env.local`.
 
 | Script | What it does |
 | --- | --- |
@@ -24,11 +24,11 @@ Sign in with any email (local mode), add a PDF on the Add book screen, and open 
 
 `postinstall` copies PDF.js CMaps and standard fonts into `public/pdfjs/` (gitignored).
 
-## Deploying (local version)
+## Deploying
 
-It's a static site, so no environment variables or server are needed.
-
-- **Vercel:** import the repo. `vercel.json` sets the Vite preset, the rewrite that lets page links work on refresh, and cache headers.
+- **Cloud mode (default):** import the repo into Vercel and add the environment variables from [.env.example](.env.example). See [docs/BACKEND_SETUP.md](docs/BACKEND_SETUP.md).
+- **Local mode on this branch:** set `VITE_BACKEND=local` and no other variables are needed.
+- **Vercel:** `vercel.json` sets the Vite preset, the rewrite that lets page links work on refresh (except `/api`), and cache headers.
 - **Anywhere else:** run `npm run build`, upload `dist/`, and make sure unknown paths serve `index.html`.
 
 HTTPS is required to install it as an app. Vercel provides it.
@@ -39,7 +39,7 @@ HTTPS is required to install it as an app. Vercel provides it.
 - **Android:** open it in Chrome → ⋮ → **Install app**.
 - **Desktop Chrome / Edge:** use the install icon in the address bar.
 
-The installed app opens full screen and works offline once it has loaded once. Books stay on that device: each phone or browser has its own library until the cloud branch is in use. Deleting the app or clearing the site's data deletes its books.
+The installed app opens full screen and works offline once it has loaded once. In cloud mode, books follow your account across devices. In local mode they stay on that device, and deleting the app or clearing the site's data deletes them.
 
 ## Reading controls
 
@@ -50,4 +50,4 @@ The installed app opens full screen and works offline once it has loaded once. B
 
 ## Stack
 
-React 19, TypeScript, Vite, React Router, TanStack Query, PDF.js (`pdfjs-dist` 4.x), StPageFlip (`page-flip`), SCSS modules, `react-zoom-pan-pinch`, `idb-keyval`, `lucide-react`.
+React 19, TypeScript, Vite, React Router, TanStack Query, PDF.js (`pdfjs-dist` 4.x), StPageFlip (`page-flip`), SCSS modules, `react-zoom-pan-pinch`, `lucide-react`, Supabase (`@supabase/supabase-js`), AWS SDK v3 (S3 pre-signing), `idb-keyval` for local mode.

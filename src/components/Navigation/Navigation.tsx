@@ -40,7 +40,7 @@ export function Navigation() {
               {menuOpen && (
                 <div className={styles.menu} role="menu" onMouseLeave={() => setMenuOpen(false)}>
                   <div className={styles.email}>{user.email}</div>
-                  <button type="button" role="menuitem" onClick={signOut}>
+                  <button type="button" role="menuitem" onClick={() => void signOut()}>
                     <LogOut size={16} aria-hidden /> Sign out
                   </button>
                 </div>
