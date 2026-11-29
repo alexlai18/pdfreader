@@ -5,5 +5,6 @@ dist
 .env.*
 !.env.example
 public/pdfjs
+public/tesseract
 *.tsbuildinfo
 .DS_Store

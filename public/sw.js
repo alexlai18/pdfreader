@@ -37,8 +37,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Hashed build assets and PDF.js data never change for a given URL: cache first.
-  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/pdfjs/') || url.pathname.startsWith('/icons/')) {
+  // Hashed build assets, PDF.js data and the OCR engine never change for a given URL: cache first.
+  const immutable = ['/assets/', '/pdfjs/', '/icons/', '/tesseract/'];
+  if (immutable.some((prefix) => url.pathname.startsWith(prefix))) {
     event.respondWith(
       caches.match(request).then(
         (cached) =>

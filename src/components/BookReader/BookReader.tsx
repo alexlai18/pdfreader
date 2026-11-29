@@ -30,6 +30,8 @@ interface BookReaderProps {
   renderer: PageRenderer;
   initialPage: number;
   onPageChange: (page: number) => void;
+  /** Extra top-bar buttons, e.g. "Text view". */
+  extraActions?: ReaderAction[];
 }
 
 // Phones get their full 3× density (a phone page is only ~1200 px wide); big
@@ -63,7 +65,15 @@ function touchGeometry(touches: TouchList) {
   };
 }
 
-export function BookReader({ book, pageCount, aspectRatio, renderer, initialPage, onPageChange }: BookReaderProps) {
+export function BookReader({
+  book,
+  pageCount,
+  aspectRatio,
+  renderer,
+  initialPage,
+  onPageChange,
+  extraActions = [],
+}: BookReaderProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const flipRef = useRef<PageFlipHandle>(null);
@@ -328,6 +338,7 @@ export function BookReader({ book, pageCount, aspectRatio, renderer, initialPage
       onClick: prefs.toggleFit,
     },
     { key: 'zoom', label: 'Zoom in', icon: <ZoomIn size={19} aria-hidden />, onClick: zoomToCentre },
+    ...extraActions,
   ];
 
   const visible = layout ? visiblePageIndexes(pageIndex, pageCount, layout.mode) : [];

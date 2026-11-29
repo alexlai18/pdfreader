@@ -22,7 +22,7 @@ Sign in with any email (local mode), add a PDF on the Add book screen, and open 
 | `npm run lint` | ESLint |
 | `npm test` | Vitest unit tests |
 
-`postinstall` copies PDF.js CMaps and standard fonts into `public/pdfjs/` (gitignored).
+`postinstall` copies PDF.js CMaps and fonts into `public/pdfjs/`, and the Tesseract OCR engine and English data into `public/tesseract/`. Both folders are gitignored.
 
 ## Deploying (local version)
 
@@ -47,8 +47,9 @@ The installed app opens full screen and works offline once it has loaded once. B
 - **Show/hide controls:** tap the middle of the screen (or move the mouse on desktop).
 - **Jump:** drag the slider, or tap the page number to type one.
 - **Word documents (.docx):** the text is re-typeset into pages that fit your screen. Use the A− / A+ buttons to change the text size; you stay on the same paragraph.
+- **Text view (PDFs):** the **T** button re-typesets a PDF's words to fit your screen, like a Word document. Scanned pages can be read with OCR on the device (a few seconds a page, no internet or accounts needed). The book button goes back to the page view; your place is kept both ways.
 - **Zoom (PDFs):** pinch with two fingers, or use the magnifier button / `+` key / trackpad pinch on desktop. Pinch back out or tap ✕ to return to the book.
 
 ## Stack
 
-React 19, TypeScript, Vite, React Router, TanStack Query, PDF.js (`pdfjs-dist` 4.x), StPageFlip (`page-flip`), SCSS modules, `react-zoom-pan-pinch`, `mammoth` (Word → HTML), `idb-keyval`, `lucide-react`.
+React 19, TypeScript, Vite, React Router, TanStack Query, PDF.js (`pdfjs-dist` 4.x), StPageFlip (`page-flip`), SCSS modules, `react-zoom-pan-pinch`, `mammoth` (Word → HTML), `tesseract.js` (on-device OCR), `idb-keyval`, `lucide-react`.
